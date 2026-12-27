@@ -76,6 +76,10 @@ def validate_reference_price(
     """Validate reference price availability, freshness, and historical range boundaries."""
     from datetime import datetime
 
+    if reference.is_stale:
+        detail = reference.stale_reason or "Reference market price is stale."
+        return f"REFERENCE_PRICE_STALE: {detail}"
+
     if reference.price is None or reference.price <= ZERO or reference.as_of is None:
         return "REFERENCE_PRICE_UNAVAILABLE: No valid reference market price is available."
 

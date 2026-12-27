@@ -5,8 +5,9 @@ import {
   type IChartApi,
   type UTCTimestamp,
 } from "lightweight-charts";
-import { BarChart3, CandlestickChart as CandlestickIcon, Info, LineChart } from "lucide-react";
+import { BarChart3, CandlestickChart as CandlestickIcon, Info, LineChart, Lock } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
+import type { StreamTransportMode } from "@/hooks/useMarketStream";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatHistoricalDate, formatVolume } from "@/lib/formatters";
 import { CHART_PALETTES } from "@/styles/chart-themes";
@@ -17,6 +18,7 @@ import type {
   CandleSeriesResponse,
   IndicatorKey,
   IndicatorSeries,
+  QuoteSnapshotResponse,
 } from "@/types/market";
 import { DataSourceBadge } from "@/components/charts/DataSourceBadge";
 import { Badge } from "@/components/ui/Badge";
@@ -24,10 +26,14 @@ import { Card } from "@/components/ui/Card";
 
 type ChartStyle = "candlestick" | "line";
 
-const INTERVALS: { value: CandleInterval; label: string }[] = [
-  { value: "1d", label: "1D" },
-  { value: "1w", label: "1W" },
-  { value: "1mo", label: "1M" },
+const INTERVALS: { value: CandleInterval; label: string; isIntraday: boolean }[] = [
+  { value: "1m", label: "1m", isIntraday: true },
+  { value: "5m", label: "5m", isIntraday: true },
+  { value: "15m", label: "15m", isIntraday: true },
+  { value: "1h", label: "1h", isIntraday: true },
+  { value: "1d", label: "1D", isIntraday: false },
+  { value: "1w", label: "1W", isIntraday: false },
+  { value: "1mo", label: "1M", isIntraday: false },
 ];
 
 const RANGES: { value: CandleRange; label: string }[] = [
@@ -58,6 +64,9 @@ interface InteractiveChartProps {
   range: CandleRange;
   onRangeChange: (range: CandleRange) => void;
   loading: boolean;
+  supportsIntraday?: boolean;
+  streamTransportMode?: StreamTransportMode;
+  liveQuote?: QuoteSnapshotResponse | null;
 }
 
 function toUtcTime(unixSeconds: number): UTCTimestamp {
@@ -75,6 +84,9 @@ export function InteractiveChart({
   range,
   onRangeChange,
   loading,
+  supportsIntraday = false,
+  streamTransportMode,
+  liveQuote = null,
 }: InteractiveChartProps) {
   const { resolvedTheme } = useTheme();
   const [chartStyle, setChartStyle] = useState<ChartStyle>("candlestick");
@@ -111,10 +123,15 @@ export function InteractiveChart({
     }
 
     const palette = CHART_PALETTES[resolvedTheme];
+    const isIntraday = ["1m", "5m", "15m", "1h"].includes(interval);
     let chart: IChartApi | null = null;
     try {
       chart = createChart(container, {
         ...palette.options,
+        timeScale: {
+          ...palette.options.timeScale,
+          timeVisible: isIntraday,
+        },
         width: container.clientWidth || 640,
         height: 370,
       });
@@ -284,7 +301,16 @@ export function InteractiveChart({
       resizeObserver?.disconnect();
       chart?.remove();
     };
-  }, [candleData, candleByTime, chartStyle, showVolume, enabledIndicators, indicatorByKey, resolvedTheme]);
+  }, [
+    candleData,
+    candleByTime,
+    chartStyle,
+    showVolume,
+    enabledIndicators,
+    indicatorByKey,
+    resolvedTheme,
+    interval,
+  ]);
 
   // RSI Oscillator sub-chart
   const rsiSeries = enabledIndicators.includes("rsi") ? indicatorByKey.get("rsi") : undefined;
@@ -427,7 +453,7 @@ export function InteractiveChart({
   const activeIndicators = indicators.filter((ind) => enabledIndicators.includes(ind.key));
 
   return (
-    <Card className="space-y-4">
+    <Card className="min-w-0 space-y-4 overflow-hidden">
       {/* Header row with symbol, provenance badge, and style/timeframe controls */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
@@ -443,8 +469,27 @@ export function InteractiveChart({
           </div>
           {candleData && (
             <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-              <DataSourceBadge provenance={candleData.provenance} />
-              <span className="font-mono">Source: {candleData.provenance.provider}</span>
+              <DataSourceBadge provenance={liveQuote?.provenance ?? candleData.provenance} />
+              {streamTransportMode && streamTransportMode !== "idle" && (
+                <Badge
+                  variant={
+                    streamTransportMode === "websocket"
+                      ? "bull"
+                      : streamTransportMode === "polling"
+                        ? "brand"
+                        : "neutral"
+                  }
+                >
+                  {streamTransportMode === "websocket"
+                    ? "WebSocket Stream"
+                    : streamTransportMode === "polling"
+                      ? "REST Polling"
+                      : "Sample Snapshot"}
+                </Badge>
+              )}
+              <span className="font-mono">
+                Source: {(liveQuote?.provenance ?? candleData.provenance).provider}
+              </span>
             </div>
           )}
         </div>
@@ -505,50 +550,75 @@ export function InteractiveChart({
       </div>
 
       {/* Timeframe & Lookback Range bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-ink-muted">Interval:</span>
-          <div role="group" aria-label="Candle interval" className="inline-flex gap-1">
-            {INTERVALS.map((item) => (
-              <button
-                key={item.value}
-                type="button"
-                onClick={() => onIntervalChange(item.value)}
-                aria-pressed={interval === item.value}
-                className={cn(
-                  "rounded-md px-2.5 py-1 text-xs font-semibold transition-colors",
-                  interval === item.value
-                    ? "bg-brand text-brand-foreground"
-                    : "bg-surface-muted text-ink-muted hover:text-ink",
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
+      <div className="space-y-2 border-y border-line py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-ink-muted">Interval:</span>
+            <div role="group" aria-label="Candle interval" className="flex flex-wrap gap-1">
+              {INTERVALS.map((item) => {
+                const disabled = item.isIntraday && !supportsIntraday;
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    disabled={disabled}
+                    aria-disabled={disabled}
+                    title={
+                      disabled
+                        ? `${item.label} intraday candles are unavailable on daily-only / historical sample providers.`
+                        : `Switch candle interval to ${item.label}`
+                    }
+                    onClick={() => {
+                      if (!disabled) onIntervalChange(item.value);
+                    }}
+                    aria-pressed={interval === item.value}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold transition-colors sm:px-2.5",
+                      interval === item.value
+                        ? "bg-brand text-brand-foreground"
+                        : disabled
+                          ? "cursor-not-allowed bg-surface-muted/50 text-ink-muted/50"
+                          : "bg-surface-muted text-ink-muted hover:text-ink",
+                    )}
+                  >
+                    {disabled && <Lock className="h-2.5 w-2.5" aria-hidden="true" />}
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-ink-muted">Range:</span>
+            <div role="group" aria-label="Historical range" className="inline-flex gap-1">
+              {RANGES.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  onClick={() => onRangeChange(item.value)}
+                  aria-pressed={range === item.value}
+                  className={cn(
+                    "rounded-md px-2 py-1 text-xs font-semibold transition-colors",
+                    range === item.value
+                      ? "bg-brand/15 text-brand"
+                      : "text-ink-muted hover:bg-surface-muted hover:text-ink",
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-ink-muted">Range:</span>
-          <div role="group" aria-label="Historical range" className="inline-flex gap-1">
-            {RANGES.map((item) => (
-              <button
-                key={item.value}
-                type="button"
-                onClick={() => onRangeChange(item.value)}
-                aria-pressed={range === item.value}
-                className={cn(
-                  "rounded-md px-2 py-1 text-xs font-semibold transition-colors",
-                  range === item.value
-                    ? "bg-brand/15 text-brand"
-                    : "text-ink-muted hover:bg-surface-muted hover:text-ink",
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        {!supportsIntraday && (
+          <p className="text-[11px] text-ink-muted">
+            Intraday intervals (1m–1h) require an active intraday-capable market provider.
+            Historical sample datasets provide daily, weekly, and monthly bars only and never
+            fabricate intraday candles.
+          </p>
+        )}
       </div>
 
       {/* OHLCV Crosshair Readout */}

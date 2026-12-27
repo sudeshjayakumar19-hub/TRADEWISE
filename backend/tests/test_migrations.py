@@ -60,6 +60,10 @@ def test_alembic_upgrade_downgrade_roundtrip(tmp_path: Path) -> None:
             "journal_entry_tags",
             "backtest_runs",
             "backtest_trades",
+            "instrument_provider_mappings",
+            "market_quotes_cache",
+            "provider_health_snapshots",
+            "provider_oauth_tokens",
         }
         assert expected_tables.issubset(tables_after_up)
 

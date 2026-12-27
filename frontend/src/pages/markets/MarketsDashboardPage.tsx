@@ -1,9 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BookmarkCheck, BookmarkPlus, Clock, Database, Globe2, Search, Wallet } from "lucide-react";
+import {
+  Activity,
+  BookmarkCheck,
+  BookmarkPlus,
+  Clock,
+  Database,
+  Globe2,
+  Search,
+  Wallet,
+} from "lucide-react";
 import { Link } from "react-router-dom";
 import { MARKETS, type MarketCode } from "@/config/markets";
 import { ROUTES } from "@/config/routes";
 import { useAuth } from "@/context/AuthContext";
+import { useMarketStream } from "@/hooks/useMarketStream";
 import {
   addWatchlistItem,
   ApiRequestError,
@@ -12,6 +22,7 @@ import {
   fetchInstrumentCandles,
   fetchInstrumentIndicators,
   fetchMarketOverview,
+  fetchMarketProvidersStatus,
   fetchWatchlists,
   removeWatchlistItem,
   updateWatchlist,
@@ -31,10 +42,12 @@ import type {
   IndicatorSeries,
   InstrumentSnapshot,
   MarketOverviewResponse,
+  MarketProvidersStatusResponse,
   Watchlist,
 } from "@/types/market";
 import { DataSourceBadge } from "@/components/charts/DataSourceBadge";
 import { InteractiveChart } from "@/components/charts/InteractiveChart";
+import { ProviderHealthDrawer } from "@/components/markets/ProviderHealthDrawer";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
@@ -47,6 +60,11 @@ export function MarketsDashboardPage() {
   const [overview, setOverview] = useState<MarketOverviewResponse | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [overviewError, setOverviewError] = useState<string | null>(null);
+  const [providersStatus, setProvidersStatus] = useState<MarketProvidersStatusResponse | null>(
+    null,
+  );
+  const [providersLoading, setProvidersLoading] = useState(false);
+  const [healthDrawerOpen, setHealthDrawerOpen] = useState(false);
 
   const [activeExchange, setActiveExchange] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -100,6 +118,33 @@ export function MarketsDashboardPage() {
 
     return () => controller.abort();
   }, [market]);
+
+  // Fetch secret-free provider health status (non-blocking; degrades cleanly if offline)
+  const loadProvidersStatus = useCallback((signal?: AbortSignal) => {
+    setProvidersLoading(true);
+    fetchMarketProvidersStatus(signal)
+      .then((statusRes) => {
+        if (!signal?.aborted && Array.isArray(statusRes?.providers)) {
+          setProvidersStatus(statusRes);
+        }
+      })
+      .catch(() => {
+        if (!signal?.aborted) {
+          setProvidersStatus(null);
+        }
+      })
+      .finally(() => {
+        if (!signal?.aborted) {
+          setProvidersLoading(false);
+        }
+      });
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadProvidersStatus(controller.signal);
+    return () => controller.abort();
+  }, [market, isAuthenticated, loadProvidersStatus]);
 
   // Fetch OHLCV candles and indicators for selected instrument
   useEffect(() => {
@@ -287,6 +332,56 @@ export function MarketsDashboardPage() {
   };
 
   const marketMeta = MARKETS[market];
+  const activeProviderHealth = useMemo(
+    () => providersStatus?.providers?.find((p) => p.market === market) ?? null,
+    [providersStatus, market],
+  );
+  const supportsIntraday = Boolean(activeProviderHealth?.supports_intraday);
+  const supportsStreaming = Boolean(activeProviderHealth?.supports_streaming);
+  const isSampleProvider =
+    overview?.provenance.is_sample ?? activeProviderHealth?.data_mode === "SAMPLE";
+
+  // Automatically revert intraday intervals back to 1D when switching to a daily-only provider
+  useEffect(() => {
+    if (!supportsIntraday && ["1m", "5m", "15m", "1h"].includes(interval)) {
+      setInterval("1d");
+    }
+  }, [supportsIntraday, interval]);
+
+  // Subscribe to selected instrument + active watchlist items via reusable useMarketStream hook
+  const streamInstrumentIds = useMemo(() => {
+    const ids: string[] = [];
+    if (selectedInstrument?.id) {
+      ids.push(selectedInstrument.id);
+    }
+    const currentWl = watchlists.find((w) => w.id === activeWatchlistId) ?? watchlists[0];
+    if (currentWl) {
+      for (const item of currentWl.items) {
+        ids.push(item.instrument_id);
+      }
+    }
+    return ids;
+  }, [selectedInstrument?.id, watchlists, activeWatchlistId]);
+
+  const marketStream = useMarketStream({
+    instrumentIds: streamInstrumentIds,
+    enabled: Boolean(overview) && streamInstrumentIds.length > 0,
+    isAuthenticated,
+    supportsStreaming,
+    isSampleMode: isSampleProvider,
+  });
+
+  const selectedLiveQuote = selectedInstrument
+    ? (marketStream.quotesById[selectedInstrument.id] ?? null)
+    : null;
+
+  const hasProviderProblem =
+    activeProviderHealth !== null &&
+    (activeProviderHealth.status === "DEGRADED" ||
+      activeProviderHealth.status === "CIRCUIT_OPEN" ||
+      activeProviderHealth.status === "TOKEN_EXPIRED" ||
+      activeProviderHealth.status === "UNCONFIGURED" ||
+      activeProviderHealth.stale_data_detected);
 
   return (
     <div className="space-y-6">
@@ -313,45 +408,120 @@ export function MarketsDashboardPage() {
           </p>
         </div>
 
-        <div
-          role="group"
-          aria-label="Select financial market"
-          className="inline-flex rounded-xl border border-line bg-surface p-1 shadow-sm"
-        >
-          {(["IN", "US"] as const).map((code) => {
-            const info = MARKETS[code];
-            const active = market === code;
-            return (
-              <button
-                key={code}
-                type="button"
-                onClick={() => setMarket(code)}
-                aria-pressed={active}
-                className={cn(
-                  "rounded-lg px-4 py-2 text-xs font-semibold transition-colors",
-                  active
-                    ? "bg-brand text-brand-foreground shadow-sm"
-                    : "text-ink-muted hover:text-ink",
-                )}
-              >
-                {info.name} ({info.currency} {info.currencySymbol})
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setHealthDrawerOpen(true)}
+            aria-label="Open provider health drawer"
+            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink shadow-sm transition-colors hover:border-brand/50 hover:bg-surface-muted"
+          >
+            <span
+              className={cn(
+                "h-2 w-2 rounded-full",
+                hasProviderProblem
+                  ? "bg-bear"
+                  : activeProviderHealth?.status === "HEALTHY"
+                    ? "bg-bull"
+                    : "bg-warning",
+              )}
+              aria-hidden="true"
+            />
+            <Activity className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+            <span>Provider Health</span>
+            <Badge
+              variant={
+                hasProviderProblem
+                  ? "bear"
+                  : marketStream.transportMode === "websocket"
+                    ? "bull"
+                    : marketStream.transportMode === "polling"
+                      ? "brand"
+                      : "warning"
+              }
+            >
+              {hasProviderProblem
+                ? "Issue"
+                : marketStream.transportMode === "websocket"
+                  ? "WS Live"
+                  : marketStream.transportMode === "polling"
+                    ? "REST Poll"
+                    : "Sample"}
+            </Badge>
+          </button>
+
+          <div
+            role="group"
+            aria-label="Select financial market"
+            className="inline-flex rounded-xl border border-line bg-surface p-1 shadow-sm"
+          >
+            {(["IN", "US"] as const).map((code) => {
+              const info = MARKETS[code];
+              const active = market === code;
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setMarket(code)}
+                  aria-pressed={active}
+                  className={cn(
+                    "rounded-lg px-4 py-2 text-xs font-semibold transition-colors",
+                    active
+                      ? "bg-brand text-brand-foreground shadow-sm"
+                      : "text-ink-muted hover:text-ink",
+                  )}
+                >
+                  {info.name} ({info.currency} {info.currencySymbol})
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      {/* Explicit Historical Sample Data Notice */}
+      {/* Explicit Data Provenance & Provider Connection Status Notices */}
       {overview && (
-        <Alert variant="warning" title="Historical Sample Demonstration Dataset (Not Live Prices)">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-            <span>{overview.provenance.disclaimer}</span>
+        <Alert
+          variant={
+            overview.provenance.is_sample
+              ? "warning"
+              : overview.provenance.is_stale
+                ? "error"
+                : "info"
+          }
+          title={
+            overview.provenance.is_sample
+              ? "Historical Sample Demonstration Dataset (Not Live Prices)"
+              : overview.provenance.is_stale
+                ? `Stale ${overview.provenance.data_mode} Market Data Notice`
+                : `${overview.provenance.provider} (${overview.provenance.data_mode} Market Data)`
+          }
+        >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+            <span>{overview.provenance.stale_reason ?? overview.provenance.disclaimer}</span>
+            <DataSourceBadge provenance={overview.provenance} showMarketStatus />
             <span className="inline-flex items-center gap-1 font-mono text-ink">
               <Database className="h-3 w-3" aria-hidden="true" />
               {overview.provenance.provider} ({overview.provenance.dataset_version}) · As of{" "}
               {formatHistoricalDate(overview.provenance.as_of)}
             </span>
           </div>
+        </Alert>
+      )}
+
+      {hasProviderProblem && activeProviderHealth && (
+        <Alert
+          variant={
+            activeProviderHealth.status === "CIRCUIT_OPEN" ||
+            activeProviderHealth.status === "TOKEN_EXPIRED"
+              ? "error"
+              : "warning"
+          }
+          title={`Market Data Provider Issue (${activeProviderHealth.provider_name} · ${activeProviderHealth.status})`}
+        >
+          <p className="text-xs">
+            {activeProviderHealth.last_error_message ??
+              "Provider connection is currently degraded or returning stale quotes. Simulated orders will not execute on stale or invalid prices."}
+          </p>
         </Alert>
       )}
 
@@ -434,7 +604,7 @@ export function MarketsDashboardPage() {
 
       {/* Main Trading Workspace: Chart + Exchange Directory + Watchlist Panel */}
       <div className="grid gap-6 xl:grid-cols-12">
-        <div className="space-y-6 xl:col-span-8">
+        <div className="min-w-0 space-y-6 xl:col-span-8">
           <InteractiveChart
             instrumentName={selectedInstrument?.name ?? ""}
             candleData={candleData}
@@ -446,6 +616,9 @@ export function MarketsDashboardPage() {
             range={range}
             onRangeChange={setRange}
             loading={chartLoading}
+            supportsIntraday={supportsIntraday}
+            streamTransportMode={marketStream.transportMode}
+            liveQuote={selectedLiveQuote}
           />
 
           {/* Exchange Sections & Stock Directory */}
@@ -619,7 +792,7 @@ export function MarketsDashboardPage() {
         </div>
 
         {/* Right Watchlist Column */}
-        <div className="xl:col-span-4">
+        <div className="min-w-0 xl:col-span-4">
           <WatchlistPanel
             market={market}
             watchlists={watchlists}
@@ -636,6 +809,20 @@ export function MarketsDashboardPage() {
           />
         </div>
       </div>
+      <ProviderHealthDrawer
+        open={healthDrawerOpen}
+        onClose={() => setHealthDrawerOpen(false)}
+        providersStatus={providersStatus}
+        loading={providersLoading}
+        onRefresh={() => loadProvidersStatus()}
+        wsConnectionState={marketStream.connectionState}
+        transportMode={marketStream.transportMode}
+        reconnectAttempt={marketStream.reconnectAttempt}
+        lastHeartbeatAt={marketStream.lastHeartbeatAt}
+        streamError={marketStream.error}
+        selectedQuoteCached={Boolean(selectedLiveQuote?.provenance.is_cached)}
+        selectedQuoteCacheAgeSeconds={selectedLiveQuote?.provenance.cache_age_seconds ?? null}
+      />
     </div>
   );
 }

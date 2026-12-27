@@ -11,6 +11,7 @@ from app.api.v1.router import api_v1_router
 from app.core.config import settings
 from app.core.database import engine
 from app.core.logging import configure_logging
+from app.providers.engine import get_market_data_engine, reset_market_data_engine
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +27,9 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         settings.ENVIRONMENT,
         settings.database_dialect,
     )
+    get_market_data_engine(settings)
     yield
+    reset_market_data_engine()
     await engine.dispose()
     logger.info("Shutting down %s", settings.APP_NAME)
 

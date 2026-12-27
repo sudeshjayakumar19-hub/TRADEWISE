@@ -14,6 +14,12 @@ from app.models.education import (
 )
 from app.models.journal import JournalEntry, JournalEntryTag, JournalTag
 from app.models.market import Instrument, MarketCandle
+from app.models.market_data_ops import (
+    InstrumentProviderMapping,
+    MarketQuoteCache,
+    ProviderHealthSnapshot,
+    ProviderOAuthToken,
+)
 from app.models.trading import (
     PaperAccountResetAudit,
     PaperCashLedgerEntry,
@@ -41,10 +47,12 @@ __all__ = [
     "EmailVerificationToken",
     "GlossaryEntry",
     "Instrument",
+    "InstrumentProviderMapping",
     "JournalEntry",
     "JournalEntryTag",
     "JournalTag",
     "MarketCandle",
+    "MarketQuoteCache",
     "PaperAccountResetAudit",
     "PaperCashLedgerEntry",
     "PaperOrder",
@@ -52,6 +60,8 @@ __all__ = [
     "PaperTradeExecution",
     "PaperTradingAccount",
     "PasswordResetToken",
+    "ProviderHealthSnapshot",
+    "ProviderOAuthToken",
     "TimestampMixin",
     "UTCDateTime",
     "UUIDMixin",

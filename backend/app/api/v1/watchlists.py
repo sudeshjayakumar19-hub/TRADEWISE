@@ -31,6 +31,7 @@ async def list_watchlists(
     return await watchlist_service.list_watchlists(
         user_id=auth_context.user.id,
         market=market,
+        acting_user_email=auth_context.user.email,
     )
 
 
@@ -48,6 +49,7 @@ async def create_watchlist(
     return await watchlist_service.create_watchlist(
         user_id=auth_context.user.id,
         payload=payload,
+        acting_user_email=auth_context.user.email,
     )
 
 
@@ -66,6 +68,7 @@ async def update_watchlist(
         user_id=auth_context.user.id,
         watchlist_id=watchlist_id,
         payload=payload,
+        acting_user_email=auth_context.user.email,
     )
 
 
@@ -102,6 +105,7 @@ async def add_watchlist_item(
         user_id=auth_context.user.id,
         watchlist_id=watchlist_id,
         payload=payload,
+        acting_user_email=auth_context.user.email,
     )
 
 
@@ -120,4 +124,5 @@ async def remove_watchlist_item(
         user_id=auth_context.user.id,
         watchlist_id=watchlist_id,
         instrument_id=instrument_id,
+        acting_user_email=auth_context.user.email,
     )

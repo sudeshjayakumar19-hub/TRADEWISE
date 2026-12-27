@@ -102,6 +102,7 @@ async def get_paper_portfolio(
     return await service.get_portfolio_summary(
         user_id=auth_context.user.id,
         account_id=account_id,
+        acting_user_email=auth_context.user.email,
     )
 
 
@@ -115,7 +116,11 @@ async def list_paper_holdings(
     auth_context: Annotated[AuthContext, Depends(get_current_auth)],
     service: Annotated[PaperTradingService, Depends(get_paper_trading_service)],
 ) -> list[PaperHoldingResponse]:
-    return await service.list_holdings(user_id=auth_context.user.id, account_id=account_id)
+    return await service.list_holdings(
+        user_id=auth_context.user.id,
+        account_id=account_id,
+        acting_user_email=auth_context.user.email,
+    )
 
 
 @router.post(
@@ -134,6 +139,7 @@ async def place_paper_order(
         user_id=auth_context.user.id,
         account_id=account_id,
         payload=payload,
+        acting_user_email=auth_context.user.email,
     )
 
 
@@ -192,6 +198,7 @@ async def evaluate_pending_paper_orders(
     return await service.evaluate_pending_orders(
         user_id=auth_context.user.id,
         account_id=account_id,
+        acting_user_email=auth_context.user.email,
     )
 
 

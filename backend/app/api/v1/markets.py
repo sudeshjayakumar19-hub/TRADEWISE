@@ -5,18 +5,78 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.api.deps import get_market_service
+from app.api.deps import AuthContext, get_market_service, get_optional_auth_context
 from app.providers.base import CandleInterval, CandleRange
 from app.schemas.market import (
+    BatchQuotesResponse,
     CandleSeriesResponse,
     IndicatorsResponse,
     InstrumentSnapshotResponse,
     MarketOverviewResponse,
+    MarketProvidersStatusResponse,
+    QuoteSnapshotResponse,
 )
 from app.services.indicator_service import INDICATOR_METADATA, IndicatorKey
 from app.services.market_service import MarketService
 
 router = APIRouter(tags=["Markets"])
+
+
+def _acting_email(auth_context: AuthContext | None) -> str | None:
+    return auth_context.user.email if auth_context is not None else None
+
+
+@router.get(
+    "/markets/providers/status",
+    response_model=MarketProvidersStatusResponse,
+    summary="Get secret-free market data provider status, session state, and licensing mode",
+)
+@router.get(
+    "/markets/providers/health",
+    response_model=MarketProvidersStatusResponse,
+    summary="Get persisted market data provider health, latency, error counts & session status",
+)
+async def get_market_providers_status(
+    market_service: Annotated[MarketService, Depends(get_market_service)],
+    auth_context: Annotated[AuthContext | None, Depends(get_optional_auth_context)] = None,
+) -> MarketProvidersStatusResponse:
+    return await market_service.get_providers_status(
+        acting_user_email=_acting_email(auth_context),
+    )
+
+
+@router.get(
+    "/markets/quotes/batch",
+    response_model=BatchQuotesResponse,
+    summary="Fetch cached & validated batch quotes for up to 50 instruments",
+)
+async def get_batch_quotes(
+    market_service: Annotated[MarketService, Depends(get_market_service)],
+    instrument_ids: Annotated[
+        str,
+        Query(description="Comma-separated list of instrument UUIDs (max 50)"),
+    ],
+    auth_context: Annotated[AuthContext | None, Depends(get_optional_auth_context)] = None,
+) -> BatchQuotesResponse:
+    raw_tokens = [token.strip() for token in instrument_ids.split(",") if token.strip()]
+    if not raw_tokens:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="At least one instrument_id must be provided.",
+        )
+    parsed_ids: list[uuid.UUID] = []
+    for token in raw_tokens:
+        try:
+            parsed_ids.append(uuid.UUID(token))
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f"Invalid instrument UUID: '{token}'.",
+            ) from exc
+    return await market_service.get_quotes_batch(
+        instrument_ids=parsed_ids,
+        acting_user_email=_acting_email(auth_context),
+    )
 
 
 @router.get(
@@ -27,8 +87,12 @@ router = APIRouter(tags=["Markets"])
 async def get_market_overview(
     market: str,
     market_service: Annotated[MarketService, Depends(get_market_service)],
+    auth_context: Annotated[AuthContext | None, Depends(get_optional_auth_context)] = None,
 ) -> MarketOverviewResponse:
-    return await market_service.get_market_overview(market_code=market)
+    return await market_service.get_market_overview(
+        market_code=market,
+        acting_user_email=_acting_email(auth_context),
+    )
 
 
 @router.get(
@@ -42,49 +106,73 @@ async def list_market_instruments(
     exchange: str | None = Query(default=None),
     asset_class: str | None = Query(default=None),
     q: str | None = Query(default=None, max_length=64),
+    auth_context: Annotated[AuthContext | None, Depends(get_optional_auth_context)] = None,
 ) -> list[InstrumentSnapshotResponse]:
     return await market_service.list_instruments(
         market_code=market,
         exchange=exchange,
         asset_class=asset_class,
         query=q,
+        acting_user_email=_acting_email(auth_context),
     )
 
 
 @router.get(
     "/instruments/{instrument_id}",
     response_model=InstrumentSnapshotResponse,
-    summary="Get historical sample snapshot for a single instrument",
+    summary="Get instrument snapshot routed to its authoritative IN or US market provider",
 )
 async def get_instrument(
     instrument_id: uuid.UUID,
     market_service: Annotated[MarketService, Depends(get_market_service)],
+    auth_context: Annotated[AuthContext | None, Depends(get_optional_auth_context)] = None,
 ) -> InstrumentSnapshotResponse:
-    return await market_service.get_instrument(instrument_id=instrument_id)
+    return await market_service.get_instrument(
+        instrument_id=instrument_id,
+        acting_user_email=_acting_email(auth_context),
+    )
+
+
+@router.get(
+    "/instruments/{instrument_id}/quote",
+    response_model=QuoteSnapshotResponse,
+    summary="Get point-in-time instrument quote with full provenance transparency metadata",
+)
+async def get_instrument_quote(
+    instrument_id: uuid.UUID,
+    market_service: Annotated[MarketService, Depends(get_market_service)],
+    auth_context: Annotated[AuthContext | None, Depends(get_optional_auth_context)] = None,
+) -> QuoteSnapshotResponse:
+    return await market_service.get_quote(
+        instrument_id=instrument_id,
+        acting_user_email=_acting_email(auth_context),
+    )
 
 
 @router.get(
     "/instruments/{instrument_id}/candles",
     response_model=CandleSeriesResponse,
-    summary="Get historical OHLCV candles with explicit provenance metadata",
+    summary="Get OHLCV candles with explicit provenance metadata",
 )
 async def get_instrument_candles(
     instrument_id: uuid.UUID,
     market_service: Annotated[MarketService, Depends(get_market_service)],
     interval: Annotated[CandleInterval, Query()] = "1d",
     range_code: Annotated[CandleRange, Query(alias="range")] = "6m",
+    auth_context: Annotated[AuthContext | None, Depends(get_optional_auth_context)] = None,
 ) -> CandleSeriesResponse:
     return await market_service.get_candles(
         instrument_id=instrument_id,
         interval=interval,
         range_code=range_code,
+        acting_user_email=_acting_email(auth_context),
     )
 
 
 @router.get(
     "/instruments/{instrument_id}/indicators",
     response_model=IndicatorsResponse,
-    summary="Calculate historical technical indicators (SMA, EMA, RSI, MACD, BBands, VWAP)",
+    summary="Calculate technical indicators (SMA, EMA, RSI, MACD, BBands, VWAP)",
 )
 async def get_instrument_indicators(
     instrument_id: uuid.UUID,
@@ -95,6 +183,7 @@ async def get_instrument_indicators(
     ] = "sma,ema,rsi,macd,bbands,vwap",
     interval: Annotated[CandleInterval, Query()] = "1d",
     range_code: Annotated[CandleRange, Query(alias="range")] = "6m",
+    auth_context: Annotated[AuthContext | None, Depends(get_optional_auth_context)] = None,
 ) -> IndicatorsResponse:
     raw_keys = [token.strip().lower() for token in indicators.split(",") if token.strip()]
     if not raw_keys:
@@ -120,4 +209,5 @@ async def get_instrument_indicators(
         requested=valid_keys,
         interval=interval,
         range_code=range_code,
+        acting_user_email=_acting_email(auth_context),
     )

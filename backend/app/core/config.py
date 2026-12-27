@@ -57,9 +57,53 @@ class Settings(BaseSettings):
     SMTP_FROM_EMAIL: str | None = None
     SMTP_USE_TLS: bool = True
 
-    # Phase 1 uses explicitly labelled sample datasets only.
-    IN_MARKET_PROVIDER: Literal["sample"] = "sample"
-    US_MARKET_PROVIDER: Literal["sample"] = "sample"
+    # Market data licensing & provider selection (Phase 2 M1.1)
+    # Default remains strictly 'sample' to preserve Phase 1 and prevent unauthorized redistribution.
+    DATA_LICENSE_MODE: Literal["sample", "personal_single_user", "commercial_licensed"] = "sample"
+    PERSONAL_DATA_OWNER_EMAIL: str | None = None
+    IN_MARKET_PROVIDER: Literal["sample", "upstox_personal", "commercial_in"] = "sample"
+    US_MARKET_PROVIDER: Literal["sample", "alpaca_personal", "commercial_us"] = "sample"
+    COMMERCIAL_IN_LICENSE_CONFIRMED: bool = False
+    COMMERCIAL_US_LICENSE_CONFIRMED: bool = False
+
+    # Backend-only provider credentials (populated via backend/.env in M1.3+; never exposed)
+    UPSTOX_API_KEY: str | None = None
+    UPSTOX_API_SECRET: str | None = None
+    UPSTOX_REDIRECT_URI: str | None = None
+    UPSTOX_BASE_URL: str = "https://api.upstox.com"
+    ALPACA_API_KEY_ID: str | None = None
+    ALPACA_API_SECRET_KEY: str | None = None
+    ALPACA_DATA_FEED: Literal["iex", "sip", "delayed_sip"] = "iex"
+    ALPACA_DATA_BASE_URL: str = "https://data.alpaca.markets"
+    ALPACA_STREAM_BASE_URL: str = "wss://stream.data.alpaca.markets"
+
+    # Market Data Engine resilience settings (Phase 2 M1.2)
+    QUOTE_CACHE_TTL_REALTIME_SECONDS: int = 15
+    QUOTE_CACHE_TTL_DELAYED_SECONDS: int = 60
+    QUOTE_CACHE_TTL_EOD_SECONDS: int = 300
+    QUOTE_CACHE_TTL_SAMPLE_SECONDS: int = 60
+
+    QUOTE_STALE_REALTIME_SECONDS: int = 90
+    QUOTE_STALE_DELAYED_SECONDS: int = 1200
+    QUOTE_STALE_EOD_SECONDS: int = 432000
+
+    PROVIDER_RATE_LIMIT_DEFAULT_RPS: float = 5.0
+    PROVIDER_RATE_LIMIT_UPSTOX_RPS: float = 20.0
+    PROVIDER_RATE_LIMIT_ALPACA_RPS: float = 3.0
+    PROVIDER_RATE_LIMIT_BURST: int = 10
+    PROVIDER_RETRY_MAX_ATTEMPTS: int = 3
+    PROVIDER_RETRY_BASE_DELAY_SECONDS: float = 0.5
+    PROVIDER_RETRY_MAX_DELAY_SECONDS: float = 8.0
+    PROVIDER_CIRCUIT_BREAKER_THRESHOLD: int = 5
+    PROVIDER_CIRCUIT_BREAKER_COOLDOWN_SECONDS: int = 60
+
+    @field_validator("PERSONAL_DATA_OWNER_EMAIL", mode="before")
+    @classmethod
+    def normalize_owner_email(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip().lower()
+        return cleaned if cleaned else None
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
@@ -87,6 +131,68 @@ class Settings(BaseSettings):
                 raise ValueError("COOKIE_SECURE must be True in staging/production environments.")
             if self.EMAIL_MODE == "local_outbox":
                 raise ValueError("EMAIL_MODE=local_outbox is not permitted in staging/production.")
+        return self
+
+    @model_validator(mode="after")
+    def validate_market_data_licensing(self) -> Settings:
+        """Fail-closed licensing guardrails preventing unauthorized personal data redistribution."""
+        configured = {
+            "IN": self.IN_MARKET_PROVIDER,
+            "US": self.US_MARKET_PROVIDER,
+        }
+        personal_providers = {"upstox_personal", "alpaca_personal"}
+        commercial_providers = {"commercial_in", "commercial_us"}
+
+        if self.DATA_LICENSE_MODE == "sample":
+            for market_code, provider_key in configured.items():
+                if provider_key != "sample":
+                    raise ValueError(
+                        f"{market_code}_MARKET_PROVIDER='{provider_key}' is not allowed when "
+                        "DATA_LICENSE_MODE='sample'."
+                    )
+            return self
+
+        if self.DATA_LICENSE_MODE == "personal_single_user":
+            if self.ENVIRONMENT == "production":
+                raise ValueError(
+                    "DATA_LICENSE_MODE='personal_single_user' is prohibited in public production. "
+                    "Use 'sample' or verified 'commercial_licensed' providers."
+                )
+            for market_code, provider_key in configured.items():
+                if provider_key in commercial_providers:
+                    raise ValueError(
+                        f"{market_code}_MARKET_PROVIDER='{provider_key}' requires "
+                        "DATA_LICENSE_MODE='commercial_licensed'."
+                    )
+            has_personal = any(p in personal_providers for p in configured.values())
+            if has_personal and not self.PERSONAL_DATA_OWNER_EMAIL:
+                raise ValueError(
+                    "PERSONAL_DATA_OWNER_EMAIL must be configured when using personal-mode "
+                    "market data providers so access is strictly restricted to the owner account."
+                )
+            return self
+
+        if self.DATA_LICENSE_MODE == "commercial_licensed":
+            for market_code, provider_key in configured.items():
+                if provider_key in personal_providers:
+                    raise ValueError(
+                        f"{market_code}_MARKET_PROVIDER='{provider_key}' is personal-use only "
+                        "and strictly prohibited under DATA_LICENSE_MODE='commercial_licensed'."
+                    )
+            if (
+                self.IN_MARKET_PROVIDER == "commercial_in"
+                and not self.COMMERCIAL_IN_LICENSE_CONFIRMED
+            ):
+                raise ValueError(
+                    "COMMERCIAL_IN_LICENSE_CONFIRMED must be true before enabling commercial_in."
+                )
+            if (
+                self.US_MARKET_PROVIDER == "commercial_us"
+                and not self.COMMERCIAL_US_LICENSE_CONFIRMED
+            ):
+                raise ValueError(
+                    "COMMERCIAL_US_LICENSE_CONFIRMED must be true before enabling commercial_us."
+                )
         return self
 
     @property

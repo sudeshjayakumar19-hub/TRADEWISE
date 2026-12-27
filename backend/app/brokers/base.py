@@ -20,6 +20,8 @@ class ReferencePriceSnapshot:
     is_sample: bool
     earliest_available: datetime | None = None
     latest_available: datetime | None = None
+    is_stale: bool = False
+    stale_reason: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

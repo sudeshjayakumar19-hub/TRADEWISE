@@ -49,6 +49,7 @@ class Instrument(UUIDMixin, TimestampMixin, Base):
     market: Mapped[str] = mapped_column(String(8), index=True, nullable=False)
     currency: Mapped[str] = mapped_column(String(8), nullable=False)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
+    isin: Mapped[str | None] = mapped_column(String(16), index=True, nullable=True)
     asset_class: Mapped[str] = mapped_column(String(16), default="EQUITY", nullable=False)
     sector: Mapped[str | None] = mapped_column(String(80), nullable=True)
     tick_size: Mapped[Decimal] = mapped_column(
@@ -70,7 +71,10 @@ class MarketCandle(Base):
 
     __tablename__ = "market_candles"
     __table_args__ = (
-        CheckConstraint("interval IN ('1d', '1w', '1mo')", name="interval_valid"),
+        CheckConstraint(
+            "interval IN ('1m', '5m', '15m', '1h', '1d', '1w', '1mo')",
+            name="interval_valid",
+        ),
         CheckConstraint("open > 0 AND high > 0 AND low > 0 AND close > 0", name="prices_positive"),
         CheckConstraint(
             "high >= low AND high >= open AND high >= close AND low <= open AND low <= close",
@@ -82,6 +86,7 @@ class MarketCandle(Base):
             "interval",
             "timestamp",
             "is_sample",
+            "data_source",
             name="uq_market_candles_series_point",
         ),
         Index(

@@ -49,6 +49,19 @@ class MarketRepository:
         result = await self._db.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def get_instruments_by_ids(
+        self,
+        instrument_ids: list[uuid.UUID],
+    ) -> dict[uuid.UUID, Instrument]:
+        if not instrument_ids:
+            return {}
+        stmt = select(Instrument).where(
+            Instrument.id.in_(instrument_ids),
+            Instrument.is_active.is_(True),
+        )
+        result = await self._db.execute(stmt)
+        return {inst.id: inst for inst in result.scalars().all()}
+
     async def get_daily_candles(
         self,
         instrument_id: uuid.UUID,

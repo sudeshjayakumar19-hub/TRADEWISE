@@ -52,6 +52,7 @@ import type {
   ResetPaperAccountResponse,
 } from "@/types/trading";
 import type {
+  BatchQuotesResponse,
   CandleInterval,
   CandleRange,
   CandleSeriesResponse,
@@ -59,6 +60,8 @@ import type {
   IndicatorsResponse,
   InstrumentSnapshot,
   MarketOverviewResponse,
+  MarketProvidersStatusResponse,
+  QuoteSnapshotResponse,
   Watchlist,
 } from "@/types/market";
 import type {
@@ -258,6 +261,36 @@ export async function fetchMarketOverview(
   signal?: AbortSignal,
 ): Promise<MarketOverviewResponse> {
   return apiRequest<MarketOverviewResponse>(`/markets/${market}/overview`, { signal });
+}
+
+export async function fetchMarketProvidersStatus(
+  signal?: AbortSignal,
+): Promise<MarketProvidersStatusResponse> {
+  return apiRequest<MarketProvidersStatusResponse>("/markets/providers/health", { signal });
+}
+
+export async function fetchInstrumentQuote(
+  instrumentId: string,
+  signal?: AbortSignal,
+): Promise<QuoteSnapshotResponse> {
+  return apiRequest<QuoteSnapshotResponse>(
+    `/instruments/${encodeURIComponent(instrumentId)}/quote`,
+    { signal },
+  );
+}
+
+export async function fetchBatchQuotes(
+  instrumentIds: string[],
+  signal?: AbortSignal,
+): Promise<BatchQuotesResponse> {
+  const uniqueIds = Array.from(new Set(instrumentIds.filter(Boolean))).slice(0, 50);
+  if (uniqueIds.length === 0) {
+    return { quotes: [] };
+  }
+  const search = new URLSearchParams({ instrument_ids: uniqueIds.join(",") });
+  return apiRequest<BatchQuotesResponse>(`/markets/quotes/batch?${search.toString()}`, {
+    signal,
+  });
 }
 
 export async function fetchMarketInstruments(

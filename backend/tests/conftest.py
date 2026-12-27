@@ -12,13 +12,15 @@ from app.core.config import get_settings
 from app.core.database import Base, build_async_engine
 from app.core.rate_limit import rate_limiter
 from app.main import create_app
+from app.providers.engine import reset_market_data_engine
 from app.services.email_service import dev_email_outbox
 
 
 @pytest.fixture(autouse=True)
 def reset_ephemeral_state() -> None:
-    """Ensure rate limiter and local dev outbox start clean for every test."""
+    """Ensure rate limiter, quote engine cache, and local dev outbox start clean for every test."""
     rate_limiter.reset()
+    reset_market_data_engine()
     dev_email_outbox.clear()
 
 

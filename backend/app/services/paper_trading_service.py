@@ -30,7 +30,10 @@ from app.models.trading import (
     PaperTradeExecution,
     PaperTradingAccount,
 )
+from app.providers.base import ProviderUnavailableError
+from app.providers.engine import MarketDataEngine, get_market_data_engine
 from app.providers.registry import MarketDataProviderRegistry
+from app.providers.validator import MarketDataValidationError
 from app.repositories.market_repo import MarketRepository
 from app.repositories.trading_repo import PaperTradingRepository
 from app.schemas.trading import (
@@ -49,6 +52,7 @@ from app.schemas.trading import (
     ResetPaperAccountResponse,
     UpdatePaperAccountConfigRequest,
 )
+from app.services.quote_service import QuoteService
 
 # Per-account in-process lock for safe concurrency serialization under SQLite development.
 # On PostgreSQL, this complements SELECT ... FOR UPDATE row-level locking across workers.
@@ -198,43 +202,136 @@ class PaperTradingService:
         *,
         execution_engine: PaperExecutionEngine | None = None,
         reference_price_resolver: ReferencePriceResolver | None = None,
+        registry: MarketDataProviderRegistry | None = None,
+        engine: MarketDataEngine | None = None,
     ) -> None:
         self._db = db
         self._settings = app_settings
         self._repo = PaperTradingRepository(db)
         self._market_repo = MarketRepository(db)
-        self._provider_registry = MarketDataProviderRegistry(db, app_settings)
+        self._provider_registry = registry or MarketDataProviderRegistry(db, app_settings)
+        self._data_engine = engine or get_market_data_engine(app_settings)
+        self._quote_service = QuoteService(
+            db,
+            app_settings,
+            registry=self._provider_registry,
+            engine=self._data_engine,
+        )
         self._engine = execution_engine or PaperExecutionEngine()
         self._custom_resolver = reference_price_resolver
 
-    async def _resolve_reference_price(self, instrument: Instrument) -> ReferencePriceSnapshot:
+    async def _resolve_reference_price(
+        self,
+        instrument: Instrument,
+        *,
+        acting_user_email: str | None = None,
+        require_history_bounds: bool = False,
+    ) -> ReferencePriceSnapshot:
         if self._custom_resolver is not None:
             return await self._custom_resolver(instrument)
 
-        provider = self._provider_registry.get_provider(MarketCode(instrument.market))
-        series = await provider.get_candles(
-            instrument_id=instrument.id,
-            interval="1d",
-            range_code="all",
+        provider_key = self._provider_registry.configured_provider_key(
+            MarketCode(instrument.market)
         )
-        if series is None or not series.candles:
+        try:
+            quote = await self._quote_service.get_quote_for_instrument(
+                instrument=instrument,
+                acting_user_email=acting_user_email,
+            )
+        except (ProviderUnavailableError, MarketDataValidationError) as exc:
             return ReferencePriceSnapshot(
                 price=None,
                 as_of=None,
-                price_source=provider.provider_name,
-                is_sample=True,
+                price_source=provider_key,
+                is_sample=False,
+                is_stale=True,
+                stale_reason=str(exc),
             )
 
-        earliest = series.candles[0].timestamp
-        latest_bar = series.candles[-1]
+        if quote is None or quote.last_price is None:
+            return ReferencePriceSnapshot(
+                price=None,
+                as_of=None,
+                price_source=quote.provenance.provider if quote else provider_key,
+                is_sample=quote.provenance.is_sample if quote else True,
+                is_stale=quote.provenance.is_stale if quote else False,
+                stale_reason=quote.provenance.stale_reason if quote else None,
+            )
+
+        earliest: datetime | None = None
+        latest_avail: datetime | None = quote.provenance.last_updated_at or quote.provenance.as_of
+        if require_history_bounds and quote.provenance.is_sample:
+            bars = await self._market_repo.get_daily_candles(instrument.id, is_sample=True)
+            if bars:
+                earliest = bars[0].timestamp
+                latest_avail = bars[-1].timestamp
+
         return ReferencePriceSnapshot(
-            price=latest_bar.close,
-            as_of=latest_bar.timestamp,
-            price_source=series.provenance.provider,
-            is_sample=series.provenance.is_sample,
+            price=quote.last_price,
+            as_of=quote.provenance.last_updated_at or quote.provenance.as_of,
+            price_source=quote.provenance.provider,
+            is_sample=quote.provenance.is_sample,
             earliest_available=earliest,
-            latest_available=latest_bar.timestamp,
+            latest_available=latest_avail,
+            is_stale=quote.provenance.is_stale,
+            stale_reason=quote.provenance.stale_reason,
         )
+
+    async def _resolve_reference_prices_batch(
+        self,
+        instruments: list[Instrument],
+        *,
+        acting_user_email: str | None = None,
+    ) -> dict[uuid.UUID, ReferencePriceSnapshot]:
+        if not instruments:
+            return {}
+        if self._custom_resolver is not None:
+            return {inst.id: await self._custom_resolver(inst) for inst in instruments}
+
+        try:
+            quote_map = await self._quote_service.get_quotes_batch(
+                instrument_ids=[inst.id for inst in instruments],
+                acting_user_email=acting_user_email,
+            )
+        except ProviderUnavailableError as exc:
+            return {
+                inst.id: ReferencePriceSnapshot(
+                    price=None,
+                    as_of=None,
+                    price_source=self._provider_registry.configured_provider_key(
+                        MarketCode(inst.market)
+                    ),
+                    is_sample=False,
+                    is_stale=True,
+                    stale_reason=str(exc),
+                )
+                for inst in instruments
+            }
+
+        snapshots: dict[uuid.UUID, ReferencePriceSnapshot] = {}
+        for inst in instruments:
+            quote = quote_map.get(inst.id)
+            if quote is None or quote.last_price is None:
+                snapshots[inst.id] = ReferencePriceSnapshot(
+                    price=None,
+                    as_of=None,
+                    price_source=quote.provenance.provider if quote else "unavailable",
+                    is_sample=quote.provenance.is_sample if quote else True,
+                    is_stale=quote.provenance.is_stale if quote else False,
+                    stale_reason=quote.provenance.stale_reason if quote else None,
+                )
+            else:
+                ts = quote.provenance.last_updated_at or quote.provenance.as_of
+                snapshots[inst.id] = ReferencePriceSnapshot(
+                    price=quote.last_price,
+                    as_of=ts,
+                    price_source=quote.provenance.provider,
+                    is_sample=quote.provenance.is_sample,
+                    latest_available=ts,
+                    is_stale=quote.provenance.is_stale,
+                    stale_reason=quote.provenance.stale_reason,
+                )
+        return snapshots
 
     # --- Accounts ---
 
@@ -401,6 +498,7 @@ class PaperTradingService:
         *,
         user_id: uuid.UUID,
         account_id: uuid.UUID,
+        acting_user_email: str | None = None,
     ) -> PortfolioSummaryResponse:
         account = await self._repo.get_account_for_user(account_id=account_id, user_id=user_id)
         if account is None:
@@ -418,7 +516,13 @@ class PaperTradingService:
             user_id=user_id,
         )
 
-        # Compute per-holding reference valuation first so we can calculate exact allocations.
+        # Compute per-holding reference valuation via batched QuoteService to avoid N+1 requests.
+        held_instruments = [pos.instrument for pos in positions if pos.instrument is not None]
+        ref_map = await self._resolve_reference_prices_batch(
+            held_instruments,
+            acting_user_email=acting_user_email,
+        )
+
         raw_rows: list[tuple[PaperPosition, ReferencePriceSnapshot, Decimal, Decimal | None]] = []
         invested_total = ZERO
         holdings_market_total = ZERO
@@ -428,7 +532,7 @@ class PaperTradingService:
             inst = pos.instrument
             if inst is None:
                 continue
-            ref = await self._resolve_reference_price(inst)
+            ref = ref_map[inst.id]
             invested_val = quantize_money(pos.quantity * pos.avg_cost_price)
             invested_total = quantize_money(invested_total + invested_val)
 
@@ -514,8 +618,13 @@ class PaperTradingService:
         *,
         user_id: uuid.UUID,
         account_id: uuid.UUID,
+        acting_user_email: str | None = None,
     ) -> list[PaperHoldingResponse]:
-        summary = await self.get_portfolio_summary(user_id=user_id, account_id=account_id)
+        summary = await self.get_portfolio_summary(
+            user_id=user_id,
+            account_id=account_id,
+            acting_user_email=acting_user_email,
+        )
         return summary.holdings
 
     # --- Order Execution, Cancellation & Limit Evaluation ---
@@ -526,6 +635,7 @@ class PaperTradingService:
         user_id: uuid.UUID,
         account_id: uuid.UUID,
         payload: PlacePaperOrderRequest,
+        acting_user_email: str | None = None,
     ) -> PaperOrderResponse:
         async with _get_account_lock(account_id):
             # Canonical lock step 1: lock account row
@@ -581,7 +691,11 @@ class PaperTradingService:
                 for_update=True,
             )
 
-            reference = await self._resolve_reference_price(instrument)
+            reference = await self._resolve_reference_price(
+                instrument,
+                acting_user_email=acting_user_email,
+                require_history_bounds=payload.simulated_trade_date is not None,
+            )
             now = utc_now()
             available_cash = quantize_money(account.cash_balance - account.reserved_cash)
             available_shares = (
@@ -881,6 +995,7 @@ class PaperTradingService:
         *,
         user_id: uuid.UUID,
         account_id: uuid.UUID,
+        acting_user_email: str | None = None,
     ) -> EvaluateOrdersResponse:
         """Deterministically evaluate PENDING limit orders in FIFO (created_at, id) order."""
         async with _get_account_lock(account_id):
@@ -912,7 +1027,10 @@ class PaperTradingService:
                     skipped += 1
                     continue
 
-                reference = await self._resolve_reference_price(instrument)
+                reference = await self._resolve_reference_price(
+                    instrument,
+                    acting_user_email=acting_user_email,
+                )
                 if (
                     validate_reference_price(
                         reference,
