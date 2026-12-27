@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-canvas: 248 250 252;
+    --bg-surface: 255 255 255;
+    --bg-surface-muted: 241 245 249;
+    --text-primary: 15 23 42;
+    --text-secondary: 71 85 105;
+    --border-subtle: 226 232 240;
+    --brand-primary: 15 118 110;
+    --brand-foreground: 255 255 255;
+    --accent-bull: 5 150 105;
+    --accent-bear: 220 38 38;
+    --accent-warning: 217 119 6;
+  }
+
+  .dark {
+    --bg-canvas: 10 15 26;
+    --bg-surface: 17 24 39;
+    --bg-surface-muted: 30 41 59;
+    --text-primary: 241 245 249;
+    --text-secondary: 148 163 184;
+    --border-subtle: 51 65 85;
+    --brand-primary: 20 184 166;
+    --brand-foreground: 10 15 26;
+    --accent-bull: 52 211 153;
+    --accent-bear: 248 113 113;
+    --accent-warning: 251 191 36;
+  }
+
+  html {
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
