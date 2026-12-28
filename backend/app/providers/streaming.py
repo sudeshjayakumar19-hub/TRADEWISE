@@ -28,6 +28,10 @@ from app.providers.validator import MarketDataValidationError, validate_quote
 logger = logging.getLogger(__name__)
 
 
+class BinaryDecoderUnavailableError(RuntimeError):
+    """Raised when an upstream feed sends binary frames without a configured decoder."""
+
+
 class WebSocketConnection(Protocol):
     """Minimal async WebSocket transport contract (supports websockets lib & mock transports)."""
 
@@ -337,7 +341,13 @@ class UpstoxStreamDriver:
             if self._binary_decoder is not None:
                 payload = self._binary_decoder(raw_frame)
             else:
-                payload = json.loads(raw_frame.decode("utf-8"))
+                try:
+                    payload = json.loads(raw_frame.decode("utf-8"))
+                except (UnicodeDecodeError, ValueError) as exc:
+                    raise BinaryDecoderUnavailableError(
+                        "Upstox V3 binary protobuf frame received without a configured "
+                        "binary_decoder; falling back to REST polling."
+                    ) from exc
         else:
             payload = json.loads(raw_frame)
 
@@ -464,6 +474,21 @@ class WebSocketStreamHub:
     def unregister_subscriber(self, subscriber_id: str) -> None:
         self._subscribers.pop(subscriber_id, None)
 
+    def get_active_instrument_ids(self, provider_key: str) -> set[uuid.UUID]:
+        """Return union of instrument IDs actively watched by subscribers allowed this provider."""
+        active: set[uuid.UUID] = set()
+        for channel in self._subscribers.values():
+            if provider_key in channel.allowed_provider_keys:
+                active.update(channel.instrument_ids)
+        return active
+
+    def get_subscriber_count(self, provider_key: str) -> int:
+        return sum(
+            1
+            for channel in self._subscribers.values()
+            if provider_key in channel.allowed_provider_keys
+        )
+
     def publish_tick(self, quote: QuoteSnapshot) -> int:
         """Fan out a validated tick ONLY to subscribers authorized for its provider_key."""
         delivered = 0
@@ -528,12 +553,31 @@ class UpstreamStreamSupervisor:
 
         self._stop_event = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
+        self._active_conn: WebSocketConnection | None = None
         self.state: StreamConnectionState = "DISCONNECTED"
         self.reconnect_count = 0
         self.heartbeat_timeouts = 0
         self.ticks_processed = 0
         self.malformed_frames_dropped = 0
         self.last_error: str | None = None
+
+    @property
+    def current_keys(self) -> frozenset[str]:
+        return frozenset(self._instruments_by_key.keys())
+
+    async def update_instruments(self, instruments_by_key: dict[str, Instrument]) -> None:
+        """Dynamically reconcile subscribed instruments on an active upstream connection."""
+        previous = self._instruments_by_key
+        added = [inst for key, inst in instruments_by_key.items() if key not in previous]
+        removed = [inst for key, inst in previous.items() if key not in instruments_by_key]
+        self._instruments_by_key = dict(instruments_by_key)
+
+        conn = self._active_conn
+        if conn is not None and self.state == "CONNECTED":
+            if added:
+                await self._driver.send_subscribe(conn, added)
+            if removed:
+                await self._driver.send_unsubscribe(conn, removed)
 
     def _set_state(self, new_state: StreamConnectionState) -> None:
         self.state = new_state
@@ -591,6 +635,7 @@ class UpstreamStreamSupervisor:
                     conn,
                     list(self._instruments_by_key.values()),
                 )
+                self._active_conn = conn
                 self._set_state("CONNECTED")
                 attempt = 0
 
@@ -601,10 +646,18 @@ class UpstreamStreamSupervisor:
                     recv_task = asyncio.create_task(conn.recv())
                     hb_wait = asyncio.create_task(hb_failed.wait())
                     stop_wait = asyncio.create_task(self._stop_event.wait())
-                    done, pending = await asyncio.wait(
-                        {recv_task, hb_wait, stop_wait},
-                        return_when=asyncio.FIRST_COMPLETED,
-                    )
+                    wait_tasks = (recv_task, hb_wait, stop_wait)
+                    try:
+                        done, pending = await asyncio.wait(
+                            wait_tasks,
+                            return_when=asyncio.FIRST_COMPLETED,
+                        )
+                    except asyncio.CancelledError:
+                        for task in wait_tasks:
+                            if not task.done():
+                                task.cancel()
+                        await asyncio.gather(*wait_tasks, return_exceptions=True)
+                        raise
                     for task in pending:
                         task.cancel()
                         try:
@@ -621,6 +674,10 @@ class UpstreamStreamSupervisor:
                 if hb_failed.is_set():
                     raise ConnectionError(self.last_error or "WebSocket heartbeat timeout.")
 
+            except BinaryDecoderUnavailableError as exc:
+                self.last_error = str(exc)
+                self._set_state("POLLING_FALLBACK")
+                return
             except ProviderAuthExpiredError as exc:
                 # Auth failure MUST NOT loop infinitely -> stop and surface TOKEN_EXPIRED state
                 self.last_error = str(exc)
@@ -632,6 +689,7 @@ class UpstreamStreamSupervisor:
                 self.last_error = str(exc)
                 self._set_state("POLLING_FALLBACK")
             finally:
+                self._active_conn = None
                 if heartbeat_task is not None and not heartbeat_task.done():
                     heartbeat_task.cancel()
                     try:
@@ -660,6 +718,8 @@ class UpstreamStreamSupervisor:
     def _handle_frame(self, raw_frame: str | bytes) -> None:
         try:
             decoded_quotes = self._driver.parse_frame(raw_frame, self._instruments_by_key)
+        except BinaryDecoderUnavailableError:
+            raise
         except Exception as exc:
             self.malformed_frames_dropped += 1
             logger.warning("Dropped malformed WS frame from %s: %s", self._driver.provider_key, exc)
@@ -708,3 +768,98 @@ class UpstreamStreamSupervisor:
 
             self._hub.publish_tick(validated)
             self.ticks_processed += 1
+
+
+async def _default_websocket_connector(url: str) -> WebSocketConnection:
+    """Lazy-import connector using websockets when an actual live upstream socket is opened."""
+    try:
+        import websockets  # type: ignore[import-not-found]
+    except ImportError as exc:
+        raise RuntimeError(
+            "The 'websockets' library is not installed; falling back to REST polling."
+        ) from exc
+    return await websockets.connect(url)  # type: ignore[no-any-return]
+
+
+class DynamicUpstreamStreamManager:
+    """Dynamically starts, reconciles, and stops upstream provider WS supervisors on demand."""
+
+    def __init__(
+        self,
+        *,
+        hub: WebSocketStreamHub,
+        quote_cache: InMemoryTTLQuoteCache,
+        app_settings: Settings,
+        connector: WebSocketConnector | None = None,
+    ) -> None:
+        self._hub = hub
+        self._quote_cache = quote_cache
+        self._settings = app_settings
+        self._connector = connector or _default_websocket_connector
+        self._supervisors: dict[str, UpstreamStreamSupervisor] = {}
+        self._lock = asyncio.Lock()
+
+    def set_connector(self, connector: WebSocketConnector) -> None:
+        """Override WS connector (primarily for deterministic mocked transport tests)."""
+        self._connector = connector
+
+    def get_supervisor(self, provider_key: str) -> UpstreamStreamSupervisor | None:
+        return self._supervisors.get(provider_key)
+
+    def active_provider_keys(self) -> tuple[str, ...]:
+        return tuple(sorted(self._supervisors.keys()))
+
+    async def reconcile_provider(
+        self,
+        *,
+        provider_key: str,
+        instruments_by_key: dict[str, Instrument],
+        driver_factory: Callable[[], UpstreamStreamDriver],
+        max_reconnect_attempts: int | None = None,
+        now_fn: Callable[[], datetime] | None = None,
+    ) -> StreamConnectionState:
+        """Start, update, or stop the upstream supervisor for provider_key based on demand."""
+        async with self._lock:
+            existing = self._supervisors.get(provider_key)
+
+            # No active subscribers need this provider -> stop cleanly to avoid idle connections
+            if not instruments_by_key:
+                if existing is not None:
+                    await existing.stop()
+                    self._supervisors.pop(provider_key, None)
+                self._hub.set_provider_state(provider_key, "DISCONNECTED")
+                return "DISCONNECTED"
+
+            # Running supervisor exists -> reconcile dynamic subscribe/unsubscribe diff in place
+            if existing is not None and existing._task is not None and not existing._task.done():
+                await existing.update_instruments(instruments_by_key)
+                return existing.state
+
+            # Otherwise create and launch a fresh supervisor for the demanded symbols
+            driver = driver_factory()
+            supervisor = UpstreamStreamSupervisor(
+                driver=driver,
+                connector=self._connector,
+                hub=self._hub,
+                quote_cache=self._quote_cache,
+                app_settings=self._settings,
+                instruments_by_key=instruments_by_key,
+                max_reconnect_attempts=max_reconnect_attempts,
+                now_fn=now_fn,
+            )
+            self._supervisors[provider_key] = supervisor
+            supervisor.start()
+            return supervisor.state
+
+    async def stop_provider(self, provider_key: str) -> None:
+        async with self._lock:
+            supervisor = self._supervisors.pop(provider_key, None)
+            if supervisor is not None:
+                await supervisor.stop()
+
+    async def stop_all(self) -> None:
+        async with self._lock:
+            supervisors = list(self._supervisors.values())
+            self._supervisors.clear()
+        for supervisor in supervisors:
+            await supervisor.stop()

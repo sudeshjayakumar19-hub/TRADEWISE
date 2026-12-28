@@ -63,6 +63,151 @@ export interface ProviderHealthItem {
   error_count_1h: number;
   stale_data_detected: boolean;
   token_expires_at: string | null;
+  verified_live?: boolean;
+  freshness_age_seconds?: number | null;
+}
+
+export type PersonalProviderKey = "upstox_personal" | "alpaca_personal";
+
+export interface ProviderAccessResponse {
+  is_personal_owner: boolean;
+  data_license_mode: "sample" | "personal_single_user" | "commercial_licensed";
+}
+
+export interface OAuthAuthorizeUrlResponse {
+  provider_key: string;
+  authorize_url: string;
+  state: string;
+  expires_at: string | null;
+}
+
+export interface ProviderTokenStatusResponse {
+  provider_key: string;
+  has_token: boolean;
+  is_expired: boolean;
+  expires_at: string | null;
+  updated_at: string | null;
+}
+
+export interface OwnerProviderDiagnosticCard {
+  provider_key: PersonalProviderKey;
+  provider_name: string;
+  market: MarketCode;
+  currency: CurrencyCode;
+  configured_for_market: boolean;
+  credentials_configured: boolean;
+  oauth_configured: boolean;
+  auth_mode: string;
+  has_token: boolean;
+  token_expired: boolean;
+  token_expires_at: string | null;
+  status: ProviderHealthStatus;
+  verified_live: boolean;
+  ws_state: StreamConnectionState;
+  ws_active_subscriptions: number;
+  market_status: MarketSessionStatus;
+  mapped_instruments: number;
+  eligible_instruments: number;
+  total_market_instruments: number;
+  unmapped_symbols: string[];
+  last_success_at: string | null;
+  freshness_age_seconds: number | null;
+  last_error_at: string | null;
+  last_error_message: string | null;
+  avg_latency_ms: number | null;
+  error_count_1h: number;
+}
+
+export interface OwnerDiagnosticsOverview {
+  data_license_mode: string;
+  in_market_provider: string;
+  us_market_provider: string;
+  providers: OwnerProviderDiagnosticCard[];
+  disclaimer: string;
+}
+
+export interface ProviderValidationResult {
+  provider_key: PersonalProviderKey;
+  market: MarketCode;
+  verified: boolean;
+  status: ProviderHealthStatus;
+  data_mode: DataMode;
+  latency_ms: number | null;
+  validated_symbol: string | null;
+  provider_token: string | null;
+  reference_price: string | null;
+  currency: CurrencyCode;
+  quoted_at: string | null;
+  is_stale: boolean;
+  stale_reason: string | null;
+  error_code: string | null;
+  error_message: string | null;
+  checked_at: string;
+  disclaimer: string;
+}
+
+export interface ProviderMappingEntry {
+  instrument_id: string;
+  symbol: string;
+  exchange: string;
+  market: MarketCode;
+  asset_class: string;
+  isin: string | null;
+  provider_key: string;
+  provider_symbol: string;
+  provider_token: string;
+  exchange_segment: string;
+  is_active: boolean;
+}
+
+export interface ProviderMappingBootstrapReport {
+  isins_updated: number;
+  mappings_created: number;
+  mappings_updated: number;
+  mappings_unchanged: number;
+  total_active_mappings: number;
+}
+
+export interface HistoricalSyncResponse {
+  job_id: string | null;
+  instrument_id: string;
+  symbol: string;
+  exchange: string;
+  market: MarketCode;
+  currency: CurrencyCode;
+  interval: CandleInterval;
+  range_code: CandleRange;
+  provider_key: string;
+  data_source: string;
+  is_sample: boolean;
+  status: string;
+  inserted_count: number;
+  updated_count: number;
+  skipped_duplicate_count: number;
+  rejected_invalid_count: number;
+  missing_trading_days: string[];
+  is_partial: boolean;
+}
+
+export interface HistoricalSyncJobItem {
+  id: string;
+  instrument_id: string;
+  symbol: string;
+  exchange: string;
+  market: MarketCode;
+  provider_key: string;
+  interval: string;
+  range_code: string;
+  status: "RUNNING" | "COMPLETED" | "PARTIAL" | "FAILED";
+  inserted_count: number;
+  updated_count: number;
+  skipped_duplicate_count: number;
+  rejected_invalid_count: number;
+  missing_trading_days_count: number;
+  is_partial: boolean;
+  error_message: string | null;
+  started_at: string;
+  completed_at: string | null;
 }
 
 export interface MarketProvidersStatusResponse {

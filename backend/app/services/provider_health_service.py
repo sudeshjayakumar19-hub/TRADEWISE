@@ -131,10 +131,40 @@ class ProviderHealthService:
             if breaker.is_open and report.provider_key != "sample":
                 status = "CIRCUIT_OPEN"
 
+            ws_state = report.ws_state
+            if report.supports_streaming and report.provider_key != "sample":
+                live_ws_state = self._engine.stream_hub.get_provider_state(report.provider_key)
+                if live_ws_state in {"CONNECTED", "CONNECTING", "POLLING_FALLBACK"}:
+                    ws_state = live_ws_state
+                elif snap is not None and snap.ws_state in {
+                    "CONNECTED",
+                    "CONNECTING",
+                    "POLLING_FALLBACK",
+                    "DISCONNECTED",
+                }:
+                    ws_state = snap.ws_state  # type: ignore[assignment]
+
+            now = datetime.now(UTC)
+            freshness_age_seconds: int | None = None
+            if last_success_at is not None:
+                freshness_age_seconds = max(
+                    0,
+                    int((now - last_success_at.astimezone(UTC)).total_seconds()),
+                )
+
+            # Never claim live connectivity unless a real non-sample upstream call succeeded.
+            verified_live = (
+                report.provider_key != "sample"
+                and status == "HEALTHY"
+                and last_success_at is not None
+                and not stale_detected
+            )
+
             enriched.append(
                 replace(
                     report,
                     status=status,
+                    ws_state=ws_state,
                     avg_latency_ms=avg_latency_ms,
                     error_count_1h=error_count_1h,
                     last_success_at=last_success_at,
@@ -142,6 +172,8 @@ class ProviderHealthService:
                     last_error_message=last_error_message,
                     stale_data_detected=stale_detected,
                     token_expires_at=token_expires_at,
+                    verified_live=verified_live,
+                    freshness_age_seconds=freshness_age_seconds,
                 )
             )
         return enriched

@@ -114,6 +114,11 @@ async def markets_quote_stream(
                     engine.stream_hub.update_subscriptions(sub_id, add=parsed_ids)
                 else:
                     engine.stream_hub.update_subscriptions(sub_id, remove=parsed_ids)
+
+                # Dynamically wire/reconcile upstream personal WS streams ONLY for owner sessions
+                if is_owner:
+                    await engine.reconcile_upstream_streams(db, app_settings)
+
                 await websocket.send_json(
                     {
                         "type": "ack",
@@ -130,3 +135,5 @@ async def markets_quote_stream(
         except asyncio.CancelledError:
             pass
         engine.stream_hub.unregister_subscriber(sub_id)
+        if is_owner:
+            await engine.reconcile_upstream_streams(db, app_settings)

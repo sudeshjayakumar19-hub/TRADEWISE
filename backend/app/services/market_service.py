@@ -508,6 +508,8 @@ class MarketService:
                     error_count_1h=r.error_count_1h,
                     stale_data_detected=r.stale_data_detected,
                     token_expires_at=r.token_expires_at,
+                    verified_live=r.verified_live,
+                    freshness_age_seconds=r.freshness_age_seconds,
                 )
                 for r in reports
             ],

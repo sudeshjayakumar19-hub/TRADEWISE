@@ -9,7 +9,7 @@ import {
   Search,
   Wallet,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { MARKETS, type MarketCode } from "@/config/markets";
 import { ROUTES } from "@/config/routes";
 import { useAuth } from "@/context/AuthContext";
@@ -55,8 +55,15 @@ import { WatchlistPanel } from "@/features/markets/WatchlistPanel";
 
 export function MarketsDashboardPage() {
   const { user, isAuthenticated } = useAuth();
+  const [searchParams] = useSearchParams();
+  const urlMarketParam = searchParams.get("market");
+  const urlSymbolParam = searchParams.get("symbol");
+  const initialMarket: MarketCode =
+    urlMarketParam === "US" || urlMarketParam === "IN"
+      ? urlMarketParam
+      : (user?.preferences?.default_market ?? "IN");
 
-  const [market, setMarket] = useState<MarketCode>(user?.preferences?.default_market ?? "IN");
+  const [market, setMarket] = useState<MarketCode>(initialMarket);
   const [overview, setOverview] = useState<MarketOverviewResponse | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [overviewError, setOverviewError] = useState<string | null>(null);
@@ -83,12 +90,14 @@ export function MarketsDashboardPage() {
   const [watchlistLoading, setWatchlistLoading] = useState(false);
   const [watchlistError, setWatchlistError] = useState<string | null>(null);
 
-  // Sync initial default market when user preferences arrive
+  // Sync market if explicitly navigated via URL query (?market=IN|US) or user preferences
   useEffect(() => {
-    if (user?.preferences?.default_market) {
+    if (urlMarketParam === "IN" || urlMarketParam === "US") {
+      setMarket(urlMarketParam);
+    } else if (user?.preferences?.default_market) {
       setMarket(user.preferences.default_market);
     }
-  }, [user?.preferences?.default_market]);
+  }, [urlMarketParam, user?.preferences?.default_market]);
 
   // Fetch market overview whenever market switches
   useEffect(() => {
@@ -101,7 +110,15 @@ export function MarketsDashboardPage() {
     fetchMarketOverview(market, controller.signal)
       .then((data) => {
         setOverview(data);
-        const defaultEquity = data.exchange_sections[0]?.instruments[0] ?? data.indices[0] ?? null;
+        const allItems = [
+          ...data.exchange_sections.flatMap((sec) => sec.instruments),
+          ...data.indices,
+        ];
+        const requested = urlSymbolParam
+          ? allItems.find((i) => i.symbol.toUpperCase() === urlSymbolParam.toUpperCase())
+          : null;
+        const defaultEquity =
+          requested ?? data.exchange_sections[0]?.instruments[0] ?? data.indices[0] ?? null;
         setSelectedInstrument(defaultEquity);
       })
       .catch((err: unknown) => {
@@ -117,7 +134,7 @@ export function MarketsDashboardPage() {
       });
 
     return () => controller.abort();
-  }, [market]);
+  }, [market, urlSymbolParam]);
 
   // Fetch secret-free provider health status (non-blocking; degrades cleanly if offline)
   const loadProvidersStatus = useCallback((signal?: AbortSignal) => {

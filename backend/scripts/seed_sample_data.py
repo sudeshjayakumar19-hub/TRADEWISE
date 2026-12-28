@@ -9,12 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import AsyncSessionLocal
 from app.models.market import Instrument, MarketCandle
 from app.providers.sample_catalog import SAMPLE_INSTRUMENTS, generate_historical_sample_candles
+from app.services.provider_mapping_service import ProviderMappingService
 
 logger = logging.getLogger(__name__)
 
 
 async def seed_sample_market_data(db: AsyncSession) -> tuple[int, int]:
-    """Idempotently populate historical sample instruments and daily OHLCV candles."""
+    """Idempotently populate historical sample instruments, verified ISINs, mappings, and candles."""
     instruments_added = 0
     candles_added = 0
 
@@ -33,6 +34,7 @@ async def seed_sample_market_data(db: AsyncSession) -> tuple[int, int]:
                 name=spec.name,
                 asset_class=spec.asset_class,
                 sector=spec.sector,
+                isin=spec.isin,
                 tick_size=spec.tick_size,
                 lot_size=1,
                 is_active=True,
@@ -40,6 +42,8 @@ async def seed_sample_market_data(db: AsyncSession) -> tuple[int, int]:
             db.add(instrument)
             await db.flush()
             instruments_added += 1
+        elif spec.isin and instrument.isin != spec.isin:
+            instrument.isin = spec.isin
 
         existing_count_stmt = select(func.count(MarketCandle.id)).where(
             MarketCandle.instrument_id == instrument.id,
@@ -57,12 +61,22 @@ async def seed_sample_market_data(db: AsyncSession) -> tuple[int, int]:
             )
             candles_added += len(generated)
 
-    if instruments_added or candles_added:
+    mapping_report = await ProviderMappingService(db).bootstrap_verified_mappings(commit=False)
+
+    if (
+        instruments_added
+        or candles_added
+        or mapping_report.isins_updated
+        or mapping_report.mappings_created
+        or mapping_report.mappings_updated
+    ):
         await db.commit()
         logger.info(
-            "Seeded historical sample catalog: %d instruments, %d daily candles.",
+            "Seeded sample catalog: +%d instruments, +%d candles, +%d mappings (%d ISINs updated).",
             instruments_added,
             candles_added,
+            mapping_report.mappings_created,
+            mapping_report.isins_updated,
         )
     return instruments_added, candles_added
 

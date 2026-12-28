@@ -135,6 +135,11 @@ function ProviderCard({ provider }: { provider: ProviderHealthItem }) {
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>
           <Badge variant={modeCfg.variant}>{modeCfg.label}</Badge>
+          {provider.provider_key !== "sample" && (
+            <Badge variant={provider.verified_live ? "bull" : "neutral"}>
+              {provider.verified_live ? "Verified Live" : "Unverified"}
+            </Badge>
+          )}
         </div>
       </div>
 
@@ -149,7 +154,12 @@ function ProviderCard({ provider }: { provider: ProviderHealthItem }) {
         </div>
         <div>
           <dt className="text-[11px] text-ink-muted">Last Successful Update</dt>
-          <dd className="font-mono text-ink">{formatTimestamp(provider.last_success_at)}</dd>
+          <dd className="font-mono text-ink">
+            {formatTimestamp(provider.last_success_at)}
+            {typeof provider.freshness_age_seconds === "number"
+              ? ` (${provider.freshness_age_seconds}s ago)`
+              : ""}
+          </dd>
         </div>
         <div>
           <dt className="text-[11px] text-ink-muted">Avg Latency / Errors (1h)</dt>

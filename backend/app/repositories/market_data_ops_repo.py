@@ -7,11 +7,13 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.market import MarketCandle
+from app.models.market import Instrument, MarketCandle
 from app.models.market_data_ops import (
+    HistoricalSyncJob,
     InstrumentProviderMapping,
     MarketQuoteCache,
     ProviderHealthSnapshot,
+    ProviderOAuthState,
     ProviderOAuthToken,
 )
 from app.providers.base import (
@@ -322,3 +324,107 @@ class MarketDataOpsRepository:
         await self._db.delete(existing)
         await self._db.flush()
         return True
+
+    # --- OAuth CSRF State Storage (SHA-256 hash only) ---
+
+    async def create_oauth_state(
+        self,
+        *,
+        provider_key: str,
+        state_hash: str,
+        user_id: uuid.UUID,
+        session_id: uuid.UUID,
+        expires_at: datetime,
+    ) -> ProviderOAuthState:
+        record = ProviderOAuthState(
+            provider_key=provider_key,
+            state_hash=state_hash,
+            user_id=user_id,
+            session_id=session_id,
+            expires_at=expires_at,
+        )
+        self._db.add(record)
+        await self._db.flush()
+        return record
+
+    async def get_oauth_state_by_hash(self, state_hash: str) -> ProviderOAuthState | None:
+        stmt = select(ProviderOAuthState).where(ProviderOAuthState.state_hash == state_hash)
+        return (await self._db.execute(stmt)).scalar_one_or_none()
+
+    async def consume_oauth_state(
+        self,
+        record: ProviderOAuthState,
+        *,
+        consumed_at: datetime,
+    ) -> ProviderOAuthState:
+        record.consumed_at = consumed_at
+        await self._db.flush()
+        return record
+
+    # --- Historical Sync Job Audit Storage ---
+
+    async def create_sync_job(
+        self,
+        *,
+        instrument_id: uuid.UUID,
+        provider_key: str,
+        interval: str,
+        range_code: str,
+        triggered_by_user_id: uuid.UUID | None = None,
+        started_at: datetime | None = None,
+    ) -> HistoricalSyncJob:
+        job = HistoricalSyncJob(
+            instrument_id=instrument_id,
+            provider_key=provider_key,
+            interval=interval,
+            range_code=range_code,
+            status="RUNNING",
+            triggered_by_user_id=triggered_by_user_id,
+            started_at=started_at or datetime.now(UTC),
+        )
+        self._db.add(job)
+        await self._db.flush()
+        return job
+
+    async def finish_sync_job(
+        self,
+        job: HistoricalSyncJob,
+        *,
+        status: str,
+        inserted_count: int = 0,
+        updated_count: int = 0,
+        skipped_duplicate_count: int = 0,
+        rejected_invalid_count: int = 0,
+        missing_trading_days_count: int = 0,
+        is_partial: bool = False,
+        error_message: str | None = None,
+        completed_at: datetime | None = None,
+    ) -> HistoricalSyncJob:
+        job.status = status
+        job.inserted_count = inserted_count
+        job.updated_count = updated_count
+        job.skipped_duplicate_count = skipped_duplicate_count
+        job.rejected_invalid_count = rejected_invalid_count
+        job.missing_trading_days_count = missing_trading_days_count
+        job.is_partial = is_partial
+        job.error_message = error_message[:255] if error_message else None
+        job.completed_at = completed_at or datetime.now(UTC)
+        await self._db.flush()
+        return job
+
+    async def list_sync_jobs(
+        self,
+        *,
+        limit: int = 25,
+        provider_key: str | None = None,
+    ) -> list[tuple[HistoricalSyncJob, Instrument]]:
+        stmt = (
+            select(HistoricalSyncJob, Instrument)
+            .join(Instrument, Instrument.id == HistoricalSyncJob.instrument_id)
+            .order_by(HistoricalSyncJob.started_at.desc())
+            .limit(max(1, min(limit, 100)))
+        )
+        if provider_key:
+            stmt = stmt.where(HistoricalSyncJob.provider_key == provider_key)
+        rows = (await self._db.execute(stmt)).all()
+        return [(job, inst) for job, inst in rows]

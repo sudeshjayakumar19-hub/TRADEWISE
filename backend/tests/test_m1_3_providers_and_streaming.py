@@ -20,7 +20,7 @@ from app.core.config import Settings
 from app.core.encryption import SecretDecryptionError, decrypt_secret, encrypt_secret
 from app.core.markets import MarketCode
 from app.main import create_app
-from app.models.market_data_ops import InstrumentProviderMapping, ProviderOAuthToken
+from app.models.market_data_ops import ProviderOAuthToken
 from app.providers.alpaca_provider import AlpacaMarketDataProvider
 from app.providers.cache import InMemoryTTLQuoteCache
 from app.providers.credentials import (
@@ -199,17 +199,9 @@ async def test_upstox_provider_quotes_candles_ws_auth_and_error_handling(
     """Verify Upstox v2 quotes, v3 candles, v3 WS authorize, 401/429/503, and malformed JSON."""
     await seed_sample_market_data(db_session)
     repo = MarketRepository(db_session)
-    in_inst = (await repo.list_instruments(market="IN", asset_class="EQUITY"))[0]
-    in_inst.isin = "INE002A01018"
-    mapping = InstrumentProviderMapping(
-        instrument_id=in_inst.id,
-        provider_key=UPSTOX_PROVIDER_KEY,
-        provider_symbol=in_inst.symbol,
-        provider_token="NSE_EQ|INE002A01018",
-        exchange_segment="NSE_EQ",
-    )
-    db_session.add(mapping)
-    await db_session.commit()
+    in_equities = await repo.list_instruments(market="IN", asset_class="EQUITY")
+    in_inst = next(inst for inst in in_equities if inst.symbol == "RELIANCE")
+    assert in_inst.isin == "INE002A01018"
 
     cfg = Settings(
         _env_file=None,

@@ -18,6 +18,7 @@ import type { SessionInfo } from "@/types/auth";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
+import { OwnerProvidersPanel } from "@/components/settings/OwnerProvidersPanel";
 
 export function ProfileSettingsPage() {
   const { user, setUser, logoutAll } = useAuth();
@@ -465,6 +466,9 @@ export function ProfileSettingsPage() {
           </div>
         )}
       </Card>
+
+      {/* Owner-Only Personal Market Data Connections, Diagnostics & Sync Controls (M1.5a) */}
+      <OwnerProvidersPanel />
     </div>
   );
 }

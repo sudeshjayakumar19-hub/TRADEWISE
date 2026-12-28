@@ -1,16 +1,17 @@
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-interface CardProps {
+interface CardProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;
   className?: string;
 }
 
-export function Card({ children, className }: CardProps) {
+export function Card({ children, className, ...rest }: CardProps) {
   return (
     <div
+      {...rest}
       className={cn(
-        "rounded-xl border border-line bg-surface p-5 shadow-sm transition-colors",
+        "rounded-xl border border-line bg-surface p-[var(--card-pad,1.25rem)] shadow-sm transition-colors",
         className,
       )}
     >

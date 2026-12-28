@@ -73,9 +73,16 @@ class Settings(BaseSettings):
     UPSTOX_BASE_URL: str = "https://api.upstox.com"
     ALPACA_API_KEY_ID: str | None = None
     ALPACA_API_SECRET_KEY: str | None = None
+    ALPACA_OAUTH_CLIENT_ID: str | None = None
+    ALPACA_OAUTH_CLIENT_SECRET: str | None = None
+    ALPACA_OAUTH_REDIRECT_URI: str | None = None
+    ALPACA_OAUTH_AUTHORIZE_URL: str = "https://app.alpaca.markets/oauth/authorize"
+    ALPACA_OAUTH_TOKEN_URL: str = "https://api.alpaca.markets/oauth/token"
+    ALPACA_OAUTH_SCOPE: str = "data"
     ALPACA_DATA_FEED: Literal["iex", "sip", "delayed_sip"] = "iex"
     ALPACA_DATA_BASE_URL: str = "https://data.alpaca.markets"
     ALPACA_STREAM_BASE_URL: str = "wss://stream.data.alpaca.markets"
+    PROVIDER_OAUTH_STATE_TTL_MINUTES: int = 10
 
     # Market Data Engine resilience settings (Phase 2 M1.2)
     QUOTE_CACHE_TTL_REALTIME_SECONDS: int = 15
@@ -131,6 +138,18 @@ class Settings(BaseSettings):
                 raise ValueError("COOKIE_SECURE must be True in staging/production environments.")
             if self.EMAIL_MODE == "local_outbox":
                 raise ValueError("EMAIL_MODE=local_outbox is not permitted in staging/production.")
+        return self
+
+    @model_validator(mode="after")
+    def validate_oauth_readonly_scopes(self) -> Settings:
+        """Ensure provider OAuth scopes remain strictly read-only (zero real-money trading)."""
+        tokens = {part.strip().lower() for part in self.ALPACA_OAUTH_SCOPE.split() if part.strip()}
+        forbidden = {"trading", "account:write", "orders", "order"}
+        if not tokens or tokens.intersection(forbidden):
+            raise ValueError(
+                "ALPACA_OAUTH_SCOPE must be strictly read-only (e.g. 'data'); "
+                "real-money trading or account:write scopes are prohibited."
+            )
         return self
 
     @model_validator(mode="after")

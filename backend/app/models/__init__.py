@@ -15,9 +15,11 @@ from app.models.education import (
 from app.models.journal import JournalEntry, JournalEntryTag, JournalTag
 from app.models.market import Instrument, MarketCandle
 from app.models.market_data_ops import (
+    HistoricalSyncJob,
     InstrumentProviderMapping,
     MarketQuoteCache,
     ProviderHealthSnapshot,
+    ProviderOAuthState,
     ProviderOAuthToken,
 )
 from app.models.trading import (
@@ -46,6 +48,7 @@ __all__ = [
     "EducationQuizQuestion",
     "EmailVerificationToken",
     "GlossaryEntry",
+    "HistoricalSyncJob",
     "Instrument",
     "InstrumentProviderMapping",
     "JournalEntry",
@@ -61,6 +64,7 @@ __all__ = [
     "PaperTradingAccount",
     "PasswordResetToken",
     "ProviderHealthSnapshot",
+    "ProviderOAuthState",
     "ProviderOAuthToken",
     "TimestampMixin",
     "UTCDateTime",

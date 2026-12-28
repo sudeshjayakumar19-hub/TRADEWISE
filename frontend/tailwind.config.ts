@@ -14,10 +14,12 @@ const config: Config = {
         line: "rgb(var(--border-subtle) / <alpha-value>)",
         brand: {
           DEFAULT: "rgb(var(--brand-primary) / <alpha-value>)",
+          navy: "rgb(var(--brand-navy) / <alpha-value>)",
           foreground: "rgb(var(--brand-foreground) / <alpha-value>)",
         },
         bull: "rgb(var(--accent-bull) / <alpha-value>)",
         bear: "rgb(var(--accent-bear) / <alpha-value>)",
+        info: "rgb(var(--accent-info) / <alpha-value>)",
         warning: "rgb(var(--accent-warning) / <alpha-value>)",
       },
       fontFamily: {

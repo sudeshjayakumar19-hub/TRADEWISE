@@ -31,6 +31,10 @@ class SampleInstrumentSpec:
     daily_volatility: float
     base_volume: int
     tick_size: Decimal
+    isin: str | None = None
+    upstox_instrument_key: str | None = None
+    upstox_segment: str | None = None
+    alpaca_symbol: str | None = None
 
 
 SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
@@ -48,6 +52,9 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0085,
         base_volume=285_000_000,
         tick_size=Decimal("0.0500"),
+        isin=None,
+        upstox_instrument_key="NSE_INDEX|Nifty 50",
+        upstox_segment="NSE_INDEX",
     ),
     SampleInstrumentSpec(
         symbol="SENSEX",
@@ -62,6 +69,9 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0082,
         base_volume=115_000_000,
         tick_size=Decimal("0.0500"),
+        isin=None,
+        upstox_instrument_key="BSE_INDEX|SENSEX",
+        upstox_segment="BSE_INDEX",
     ),
     SampleInstrumentSpec(
         symbol="RELIANCE",
@@ -76,6 +86,9 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0135,
         base_volume=9_200_000,
         tick_size=Decimal("0.0500"),
+        isin="INE002A01018",
+        upstox_instrument_key="NSE_EQ|INE002A01018",
+        upstox_segment="NSE_EQ",
     ),
     SampleInstrumentSpec(
         symbol="TCS",
@@ -90,6 +103,9 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0120,
         base_volume=2_300_000,
         tick_size=Decimal("0.0500"),
+        isin="INE467B01029",
+        upstox_instrument_key="NSE_EQ|INE467B01029",
+        upstox_segment="NSE_EQ",
     ),
     SampleInstrumentSpec(
         symbol="HDFCBANK",
@@ -104,6 +120,9 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0115,
         base_volume=14_500_000,
         tick_size=Decimal("0.0500"),
+        isin="INE040A01034",
+        upstox_instrument_key="NSE_EQ|INE040A01034",
+        upstox_segment="NSE_EQ",
     ),
     SampleInstrumentSpec(
         symbol="INFY",
@@ -118,6 +137,9 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0130,
         base_volume=6_400_000,
         tick_size=Decimal("0.0500"),
+        isin="INE009A01021",
+        upstox_instrument_key="NSE_EQ|INE009A01021",
+        upstox_segment="NSE_EQ",
     ),
     SampleInstrumentSpec(
         symbol="ICICIBANK",
@@ -132,6 +154,9 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0125,
         base_volume=11_800_000,
         tick_size=Decimal("0.0500"),
+        isin="INE090A01021",
+        upstox_instrument_key="NSE_EQ|INE090A01021",
+        upstox_segment="NSE_EQ",
     ),
     SampleInstrumentSpec(
         symbol="LT",
@@ -146,6 +171,9 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0130,
         base_volume=1_650_000,
         tick_size=Decimal("0.0500"),
+        isin="INE018A01030",
+        upstox_instrument_key="BSE_EQ|INE018A01030",
+        upstox_segment="BSE_EQ",
     ),
     SampleInstrumentSpec(
         symbol="SBIN",
@@ -160,6 +188,9 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0150,
         base_volume=7_400_000,
         tick_size=Decimal("0.0500"),
+        isin="INE062A01020",
+        upstox_instrument_key="BSE_EQ|INE062A01020",
+        upstox_segment="BSE_EQ",
     ),
     # --- US Market (USD · NYSE & NASDAQ) ---
     SampleInstrumentSpec(
@@ -175,6 +206,8 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0080,
         base_volume=3_850_000_000,
         tick_size=Decimal("0.0100"),
+        isin=None,
+        alpaca_symbol=None,  # Alpaca Stocks v2 API covers equities/ETFs, not cash indices
     ),
     SampleInstrumentSpec(
         symbol="IXIC",
@@ -189,6 +222,8 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0110,
         base_volume=5_120_000_000,
         tick_size=Decimal("0.0100"),
+        isin=None,
+        alpaca_symbol=None,
     ),
     SampleInstrumentSpec(
         symbol="DJI",
@@ -203,6 +238,8 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0075,
         base_volume=420_000_000,
         tick_size=Decimal("0.0100"),
+        isin=None,
+        alpaca_symbol=None,
     ),
     SampleInstrumentSpec(
         symbol="AAPL",
@@ -217,6 +254,8 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0135,
         base_volume=48_500_000,
         tick_size=Decimal("0.0100"),
+        isin="US0378331005",
+        alpaca_symbol="AAPL",
     ),
     SampleInstrumentSpec(
         symbol="MSFT",
@@ -231,6 +270,8 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0130,
         base_volume=21_300_000,
         tick_size=Decimal("0.0100"),
+        isin="US5949181045",
+        alpaca_symbol="MSFT",
     ),
     SampleInstrumentSpec(
         symbol="NVDA",
@@ -245,6 +286,8 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0220,
         base_volume=245_000_000,
         tick_size=Decimal("0.0100"),
+        isin="US67066G1040",
+        alpaca_symbol="NVDA",
     ),
     SampleInstrumentSpec(
         symbol="AMZN",
@@ -259,6 +302,8 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0160,
         base_volume=39_000_000,
         tick_size=Decimal("0.0100"),
+        isin="US0231351067",
+        alpaca_symbol="AMZN",
     ),
     SampleInstrumentSpec(
         symbol="JPM",
@@ -273,6 +318,8 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0125,
         base_volume=8_900_000,
         tick_size=Decimal("0.0100"),
+        isin="US46625H1005",
+        alpaca_symbol="JPM",
     ),
     SampleInstrumentSpec(
         symbol="V",
@@ -287,6 +334,8 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         daily_volatility=0.0105,
         base_volume=6_100_000,
         tick_size=Decimal("0.0100"),
+        isin="US92826C8394",
+        alpaca_symbol="V",
     ),
 )
 

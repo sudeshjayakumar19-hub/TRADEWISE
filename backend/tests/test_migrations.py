@@ -64,6 +64,8 @@ def test_alembic_upgrade_downgrade_roundtrip(tmp_path: Path) -> None:
             "market_quotes_cache",
             "provider_health_snapshots",
             "provider_oauth_tokens",
+            "provider_oauth_states",
+            "historical_sync_jobs",
         }
         assert expected_tables.issubset(tables_after_up)
 

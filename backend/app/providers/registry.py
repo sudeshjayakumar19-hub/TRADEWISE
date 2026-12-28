@@ -51,8 +51,13 @@ class MarketDataProviderRegistry:
         if (
             "alpaca_personal" not in self._adapters
             and app_settings.DATA_LICENSE_MODE == "personal_single_user"
-            and app_settings.ALPACA_API_KEY_ID
-            and app_settings.ALPACA_API_SECRET_KEY
+            and (
+                (app_settings.ALPACA_API_KEY_ID and app_settings.ALPACA_API_SECRET_KEY)
+                or (
+                    app_settings.ALPACA_OAUTH_CLIENT_ID
+                    and app_settings.ALPACA_OAUTH_CLIENT_SECRET
+                )
+            )
         ):
             self._adapters["alpaca_personal"] = AlpacaMarketDataProvider(db, app_settings)
 

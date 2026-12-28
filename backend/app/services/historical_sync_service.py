@@ -50,6 +50,33 @@ class HistoricalSyncReport:
     missing_trading_days: tuple[date, ...]
     is_partial: bool
     provenance: DataProvenance
+    job_id: uuid.UUID | None = None
+    range_code: CandleRange = "1y"
+    status: str = "COMPLETED"
+
+
+@dataclass(frozen=True, slots=True)
+class HistoricalSyncJobSummary:
+    """Persisted status entry for recent historical OHLCV sync jobs."""
+
+    id: uuid.UUID
+    instrument_id: uuid.UUID
+    symbol: str
+    exchange: str
+    market: str
+    provider_key: str
+    interval: str
+    range_code: str
+    status: str
+    inserted_count: int
+    updated_count: int
+    skipped_duplicate_count: int
+    rejected_invalid_count: int
+    missing_trading_days_count: int
+    is_partial: bool
+    error_message: str | None
+    started_at: datetime
+    completed_at: datetime | None
 
 
 def detect_missing_trading_days(
@@ -107,6 +134,7 @@ class HistoricalSyncService:
         interval: CandleInterval = "1d",
         range_code: CandleRange = "1y",
         acting_user_email: str | None = None,
+        triggered_by_user_id: uuid.UUID | None = None,
         now: datetime | None = None,
     ) -> HistoricalSyncReport:
         """Fetch, validate, and idempotently persist candles without inventing missing bars."""
@@ -138,6 +166,16 @@ class HistoricalSyncService:
                 ),
             )
 
+        job = await self._ops_repo.create_sync_job(
+            instrument_id=instrument.id,
+            provider_key=provider.provider_key,
+            interval=interval,
+            range_code=range_code,
+            triggered_by_user_id=triggered_by_user_id,
+            started_at=now,
+        )
+        await self._db.commit()
+
         started = time.perf_counter()
         try:
             if provider.provider_key == "sample":
@@ -159,6 +197,13 @@ class HistoricalSyncService:
                     retry_policy=self._engine.retry_policy,
                 )
         except ProviderUnavailableError as exc:
+            await self._ops_repo.finish_sync_job(
+                job,
+                status="FAILED",
+                error_message=str(exc),
+                completed_at=now,
+            )
+            await self._db.commit()
             await self._health_service.record_failure(
                 provider_key=provider.provider_key,
                 market=market_code,
@@ -171,6 +216,13 @@ class HistoricalSyncService:
 
         elapsed_ms = int((time.perf_counter() - started) * 1000)
         if series is None:
+            await self._ops_repo.finish_sync_job(
+                job,
+                status="FAILED",
+                error_message="Instrument candle series not found.",
+                completed_at=now,
+            )
+            await self._db.commit()
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Instrument candle series not found.",
@@ -205,6 +257,26 @@ class HistoricalSyncService:
             is_sample=is_sample,
             candles=ordered_valid,
         )
+
+        missing_days = (
+            detect_missing_trading_days(market=market_code, candles=ordered_valid)
+            if interval == "1d"
+            else ()
+        )
+        is_partial = bool(missing_days) or rejected_invalid > 0 or len(ordered_valid) == 0
+        final_status = "PARTIAL" if is_partial else "COMPLETED"
+
+        await self._ops_repo.finish_sync_job(
+            job,
+            status=final_status,
+            inserted_count=inserted,
+            updated_count=updated,
+            skipped_duplicate_count=skipped,
+            rejected_invalid_count=rejected_invalid,
+            missing_trading_days_count=len(missing_days),
+            is_partial=is_partial,
+            completed_at=now,
+        )
         await self._db.commit()
 
         await self._health_service.record_success(
@@ -216,20 +288,15 @@ class HistoricalSyncService:
             stale_reason=series.provenance.stale_reason,
         )
 
-        missing_days = (
-            detect_missing_trading_days(market=market_code, candles=ordered_valid)
-            if interval == "1d"
-            else ()
-        )
-        is_partial = bool(missing_days) or rejected_invalid > 0 or len(ordered_valid) == 0
-
         return HistoricalSyncReport(
+            job_id=job.id,
             instrument_id=instrument.id,
             symbol=instrument.symbol,
             exchange=instrument.exchange,
             market=instrument.market,
             currency=instrument.currency,
             interval=interval,
+            range_code=range_code,
             provider_key=provider.provider_key,
             data_source=data_source,
             is_sample=is_sample,
@@ -239,5 +306,37 @@ class HistoricalSyncService:
             rejected_invalid_count=rejected_invalid,
             missing_trading_days=missing_days,
             is_partial=is_partial,
+            status=final_status,
             provenance=series.provenance,
         )
+
+    async def list_recent_sync_jobs(
+        self,
+        *,
+        limit: int = 25,
+        provider_key: str | None = None,
+    ) -> list[HistoricalSyncJobSummary]:
+        rows = await self._ops_repo.list_sync_jobs(limit=limit, provider_key=provider_key)
+        return [
+            HistoricalSyncJobSummary(
+                id=job.id,
+                instrument_id=job.instrument_id,
+                symbol=inst.symbol,
+                exchange=inst.exchange,
+                market=inst.market,
+                provider_key=job.provider_key,
+                interval=job.interval,
+                range_code=job.range_code,
+                status=job.status,
+                inserted_count=job.inserted_count,
+                updated_count=job.updated_count,
+                skipped_duplicate_count=job.skipped_duplicate_count,
+                rejected_invalid_count=job.rejected_invalid_count,
+                missing_trading_days_count=job.missing_trading_days_count,
+                is_partial=job.is_partial,
+                error_message=job.error_message,
+                started_at=job.started_at,
+                completed_at=job.completed_at,
+            )
+            for job, inst in rows
+        ]

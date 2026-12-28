@@ -162,6 +162,8 @@ class ProviderHealthReport:
     error_count_1h: int = 0
     stale_data_detected: bool = False
     token_expires_at: datetime | None = None
+    verified_live: bool = False
+    freshness_age_seconds: int | None = None
 
 
 class MarketDataProvider(Protocol):

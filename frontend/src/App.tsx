@@ -1,13 +1,16 @@
 import { AuthProvider } from "@/context/AuthContext";
 import { ThemeProvider } from "@/context/ThemeContext";
+import { WorkspaceProvider } from "@/context/WorkspaceContext";
 import { AppRouter } from "@/routes/AppRouter";
 
 export function App() {
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <AppRouter />
-      </AuthProvider>
+      <WorkspaceProvider>
+        <AuthProvider>
+          <AppRouter />
+        </AuthProvider>
+      </WorkspaceProvider>
     </ThemeProvider>
   );
 }

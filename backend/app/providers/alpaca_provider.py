@@ -191,7 +191,7 @@ class AlpacaMarketDataProvider:
         *,
         params: dict[str, str] | None = None,
     ) -> dict[str, object]:
-        headers = self._creds.get_alpaca_headers()
+        headers = await self._creds.get_alpaca_auth_headers_async()
         url = f"{self._base_url}{path}"
         try:
             async with self._build_client() as client:
@@ -597,27 +597,62 @@ class AlpacaMarketDataProvider:
         return f"{self._settings.ALPACA_STREAM_BASE_URL.rstrip('/')}/v2/{self._feed}"
 
     async def health_check(self, *, market: MarketCode) -> ProviderHealthReport:
-        if not self._creds.has_alpaca_credentials():
+        if self._creds.has_alpaca_credentials():
             return ProviderHealthReport(
                 provider_key=self.provider_key,
                 provider_name=self.provider_name,
                 market=market,
-                status="UNCONFIGURED",
+                status="HEALTHY",
+                data_mode=self._quote_data_mode,
+                redistribution_scope="PERSONAL_ONLY",
+                supports_intraday=True,
+                supports_streaming=True,
+                ws_state="POLLING_FALLBACK",
+            )
+
+        token_meta = await self._creds.get_token_metadata(self.provider_key)
+        if token_meta.has_token and not token_meta.is_expired:
+            return ProviderHealthReport(
+                provider_key=self.provider_key,
+                provider_name=self.provider_name,
+                market=market,
+                status="HEALTHY",
+                data_mode=self._quote_data_mode,
+                redistribution_scope="PERSONAL_ONLY",
+                supports_intraday=True,
+                supports_streaming=True,
+                ws_state="POLLING_FALLBACK",
+                token_expires_at=token_meta.expires_at,
+            )
+
+        if self._creds.has_alpaca_oauth_config():
+            return ProviderHealthReport(
+                provider_key=self.provider_key,
+                provider_name=self.provider_name,
+                market=market,
+                status="TOKEN_EXPIRED",
                 data_mode="UNAVAILABLE",
                 redistribution_scope="PERSONAL_ONLY",
                 supports_intraday=True,
                 supports_streaming=True,
                 ws_state="DISCONNECTED",
-                last_error_message="ALPACA_API_KEY_ID / ALPACA_API_SECRET_KEY not configured.",
+                last_error_message=(
+                    "Alpaca read-only OAuth token missing or expired. Connect to authenticate."
+                ),
+                token_expires_at=token_meta.expires_at,
             )
+
         return ProviderHealthReport(
             provider_key=self.provider_key,
             provider_name=self.provider_name,
             market=market,
-            status="HEALTHY",
-            data_mode=self._quote_data_mode,
+            status="UNCONFIGURED",
+            data_mode="UNAVAILABLE",
             redistribution_scope="PERSONAL_ONLY",
             supports_intraday=True,
             supports_streaming=True,
-            ws_state="POLLING_FALLBACK",
+            ws_state="DISCONNECTED",
+            last_error_message=(
+                "ALPACA_API_KEY_ID / ALPACA_API_SECRET_KEY (or OAuth client) not configured."
+            ),
         )

@@ -56,11 +56,21 @@ import type {
   CandleInterval,
   CandleRange,
   CandleSeriesResponse,
+  HistoricalSyncJobItem,
+  HistoricalSyncResponse,
   IndicatorKey,
   IndicatorsResponse,
   InstrumentSnapshot,
   MarketOverviewResponse,
   MarketProvidersStatusResponse,
+  OAuthAuthorizeUrlResponse,
+  OwnerDiagnosticsOverview,
+  PersonalProviderKey,
+  ProviderAccessResponse,
+  ProviderMappingBootstrapReport,
+  ProviderMappingEntry,
+  ProviderTokenStatusResponse,
+  ProviderValidationResult,
   QuoteSnapshotResponse,
   Watchlist,
 } from "@/types/market";
@@ -791,4 +801,104 @@ export async function fetchSavedBacktestDetail(
 
 export async function deleteSavedBacktestRun(runId: string): Promise<void> {
   await apiRequest<void>(`/backtest/runs/${encodeURIComponent(runId)}`, { method: "DELETE" });
+}
+
+// --- Owner-Only Personal Market Data Providers, OAuth, Diagnostics & Historical Sync (M1.5a) ---
+
+export async function fetchProviderAccess(
+  signal?: AbortSignal,
+): Promise<ProviderAccessResponse> {
+  return apiRequest<ProviderAccessResponse>("/providers/access", { signal });
+}
+
+export async function fetchOwnerProviderDiagnostics(
+  signal?: AbortSignal,
+): Promise<OwnerDiagnosticsOverview> {
+  return apiRequest<OwnerDiagnosticsOverview>("/providers/diagnostics", { signal });
+}
+
+export async function validateOwnerProviderConnection(
+  providerKey: PersonalProviderKey,
+  symbol?: string,
+): Promise<ProviderValidationResult> {
+  return apiRequest<ProviderValidationResult>(
+    `/providers/${encodeURIComponent(providerKey)}/validate`,
+    {
+      method: "POST",
+      body: { symbol: symbol || null },
+    },
+  );
+}
+
+export async function fetchProviderMappings(
+  params?: { providerKey?: PersonalProviderKey; market?: MarketCode },
+  signal?: AbortSignal,
+): Promise<ProviderMappingEntry[]> {
+  const search = new URLSearchParams();
+  if (params?.providerKey) search.set("provider_key", params.providerKey);
+  if (params?.market) search.set("market", params.market);
+  const qs = search.toString();
+  return apiRequest<ProviderMappingEntry[]>(`/providers/mappings${qs ? `?${qs}` : ""}`, {
+    signal,
+  });
+}
+
+export async function bootstrapProviderMappings(): Promise<ProviderMappingBootstrapReport> {
+  return apiRequest<ProviderMappingBootstrapReport>("/providers/mappings/bootstrap", {
+    method: "POST",
+  });
+}
+
+export async function triggerHistoricalSync(
+  providerKey: PersonalProviderKey,
+  payload: {
+    instrument_id: string;
+    interval: CandleInterval;
+    range_code: CandleRange;
+  },
+): Promise<HistoricalSyncResponse> {
+  return apiRequest<HistoricalSyncResponse>(
+    `/providers/${encodeURIComponent(providerKey)}/sync-history`,
+    {
+      method: "POST",
+      body: payload,
+    },
+  );
+}
+
+export async function fetchHistoricalSyncJobs(
+  params?: { providerKey?: PersonalProviderKey; limit?: number },
+  signal?: AbortSignal,
+): Promise<HistoricalSyncJobItem[]> {
+  const search = new URLSearchParams();
+  if (params?.providerKey) search.set("provider_key", params.providerKey);
+  if (params?.limit) search.set("limit", String(params.limit));
+  const qs = search.toString();
+  return apiRequest<HistoricalSyncJobItem[]>(`/providers/sync-jobs${qs ? `?${qs}` : ""}`, {
+    signal,
+  });
+}
+
+export async function fetchProviderOAuthAuthorizeUrl(
+  provider: "upstox" | "alpaca",
+): Promise<OAuthAuthorizeUrlResponse> {
+  return apiRequest<OAuthAuthorizeUrlResponse>(`/providers/${provider}/authorize-url`);
+}
+
+export async function exchangeProviderOAuthToken(
+  provider: "upstox" | "alpaca",
+  payload: { code: string; state: string },
+): Promise<ProviderTokenStatusResponse> {
+  return apiRequest<ProviderTokenStatusResponse>(`/providers/${provider}/exchange-token`, {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export async function revokeProviderOAuthToken(
+  provider: "upstox" | "alpaca",
+): Promise<ProviderTokenStatusResponse> {
+  return apiRequest<ProviderTokenStatusResponse>(`/providers/${provider}/token`, {
+    method: "DELETE",
+  });
 }
