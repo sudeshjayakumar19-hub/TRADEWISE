@@ -35,6 +35,7 @@ class SampleInstrumentSpec:
     upstox_instrument_key: str | None = None
     upstox_segment: str | None = None
     alpaca_symbol: str | None = None
+    sec_cik: str | None = None
 
 
 SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
@@ -256,6 +257,7 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         tick_size=Decimal("0.0100"),
         isin="US0378331005",
         alpaca_symbol="AAPL",
+        sec_cik="0000320193",
     ),
     SampleInstrumentSpec(
         symbol="MSFT",
@@ -272,6 +274,7 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         tick_size=Decimal("0.0100"),
         isin="US5949181045",
         alpaca_symbol="MSFT",
+        sec_cik="0000789019",
     ),
     SampleInstrumentSpec(
         symbol="NVDA",
@@ -288,6 +291,7 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         tick_size=Decimal("0.0100"),
         isin="US67066G1040",
         alpaca_symbol="NVDA",
+        sec_cik="0001045810",
     ),
     SampleInstrumentSpec(
         symbol="AMZN",
@@ -304,6 +308,7 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         tick_size=Decimal("0.0100"),
         isin="US0231351067",
         alpaca_symbol="AMZN",
+        sec_cik="0001018724",
     ),
     SampleInstrumentSpec(
         symbol="JPM",
@@ -320,6 +325,7 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         tick_size=Decimal("0.0100"),
         isin="US46625H1005",
         alpaca_symbol="JPM",
+        sec_cik="0000019617",
     ),
     SampleInstrumentSpec(
         symbol="V",
@@ -336,6 +342,7 @@ SAMPLE_INSTRUMENTS: tuple[SampleInstrumentSpec, ...] = (
         tick_size=Decimal("0.0100"),
         isin="US92826C8394",
         alpaca_symbol="V",
+        sec_cik="0001403161",
     ),
 )
 

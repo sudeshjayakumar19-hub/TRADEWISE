@@ -100,14 +100,15 @@ async def test_verified_isins_and_idempotent_provider_mapping_bootstrap(
 
     svc = ProviderMappingService(db_session)
     first = await svc.bootstrap_verified_mappings(commit=True)
-    assert first.total_active_mappings == 15  # 9 Upstox (7 IN equities + 2 indices) + 6 Alpaca US
+    # 9 Upstox (7 IN equities + 2 indices) + 6 Alpaca US equities + 6 SEC EDGAR US CIKs
+    assert first.total_active_mappings == 21
 
     # Second run must be strictly idempotent (zero new inserts or updates)
     second = await svc.bootstrap_verified_mappings(commit=True)
     assert second.mappings_created == 0
     assert second.mappings_updated == 0
     assert second.isins_updated == 0
-    assert second.mappings_unchanged == 15
+    assert second.mappings_unchanged == 21
 
     # Coverage check confirms full IN (9/9) and US equity (6/6) mapping without fake US indices
     in_cov = await svc.get_coverage(provider_key=UPSTOX_PROVIDER_KEY, market="IN")
@@ -692,7 +693,7 @@ async def test_m1_5a_http_endpoints_enforce_owner_only_isolation_and_no_secret_l
             headers={"X-CSRF-Token": csrf_owner},
         )
         assert boot.status_code == 200
-        assert boot.json()["total_active_mappings"] == 15
+        assert boot.json()["total_active_mappings"] == 21
 
         # Owner diagnostics returns secret-free overview (never leaks secrets!)
         diag = await client.get("/api/v1/providers/diagnostics")

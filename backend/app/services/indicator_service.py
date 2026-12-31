@@ -7,7 +7,7 @@ from typing import Literal
 
 from app.providers.base import CandlePoint
 
-IndicatorKey = Literal["sma", "ema", "rsi", "macd", "bbands", "vwap"]
+IndicatorKey = Literal["sma", "ema", "rsi", "macd", "bbands", "vwap", "atr"]
 IndicatorCategory = Literal["overlay", "oscillator"]
 
 
@@ -74,6 +74,14 @@ INDICATOR_METADATA: dict[IndicatorKey, tuple[str, IndicatorCategory, str]] = {
         (
             "Measures the cumulative ratio of traded value (typical price multiplied by volume) "
             "to total volume across the displayed historical period."
+        ),
+    ),
+    "atr": (
+        "Average True Range (ATR 14)",
+        "oscillator",
+        (
+            "Measures historical price volatility using Wilder smoothing over the True Range "
+            "(largest of high-low, |high-previous close|, or |low-previous close|)."
         ),
     ),
 }
@@ -309,6 +317,40 @@ def compute_vwap(candles: list[CandlePoint]) -> IndicatorResult:
     )
 
 
+def compute_atr(candles: list[CandlePoint], period: int = 14) -> IndicatorResult:
+    n = len(candles)
+    atr_values: list[float | None] = [None] * n
+    if n > period:
+        true_ranges: list[float] = []
+        for idx in range(1, n):
+            high = float(candles[idx].high)
+            low = float(candles[idx].low)
+            prev_close = float(candles[idx - 1].close)
+            tr = max(high - low, abs(high - prev_close), abs(low - prev_close))
+            true_ranges.append(tr)
+        if len(true_ranges) >= period:
+            curr_atr = sum(true_ranges[:period]) / period
+            atr_values[period] = _round4(curr_atr)
+            for idx in range(period + 1, n):
+                tr = true_ranges[idx - 1]
+                curr_atr = ((curr_atr * (period - 1)) + tr) / period
+                atr_values[idx] = _round4(curr_atr)
+
+    series = [
+        IndicatorPoint(timestamp=candle.timestamp, values={"value": val})
+        for candle, val in zip(candles, atr_values, strict=True)
+    ]
+    name, category, description = INDICATOR_METADATA["atr"]
+    return IndicatorResult(
+        key="atr",
+        name=name,
+        category=category,
+        parameters={"period": period},
+        description=description,
+        series=series,
+    )
+
+
 def compute_indicators(
     candles: list[CandlePoint],
     requested: list[IndicatorKey],
@@ -321,6 +363,7 @@ def compute_indicators(
         "macd": compute_macd,
         "bbands": compute_bollinger_bands,
         "vwap": compute_vwap,
+        "atr": compute_atr,
     }
     seen: set[IndicatorKey] = set()
     results: list[IndicatorResult] = []

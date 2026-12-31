@@ -47,6 +47,8 @@ class MarketDataEngine:
             return self._settings.PROVIDER_RATE_LIMIT_UPSTOX_RPS
         if provider_key == "alpaca_personal":
             return self._settings.PROVIDER_RATE_LIMIT_ALPACA_RPS
+        if provider_key == "sec_edgar":
+            return min(self._settings.SEC_EDGAR_RATE_LIMIT_RPS, 9.0)
         return self._settings.PROVIDER_RATE_LIMIT_DEFAULT_RPS
 
     def get_rate_limiter(self, provider_key: str) -> ProviderTokenBucket:

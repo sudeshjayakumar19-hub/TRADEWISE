@@ -16,6 +16,8 @@ from app.api.deps import (
     get_app_settings,
     get_current_auth,
     get_db,
+    get_optional_auth_context,
+    get_stock_workstation_service,
     require_csrf,
 )
 from app.core.config import Settings
@@ -27,9 +29,12 @@ from app.providers.credentials import (
 )
 from app.providers.rate_limiter import ProviderAuthExpiredError
 from app.providers.registry import MarketDataProviderRegistry
+from app.schemas.stocks import FundamentalsProviderHealthResponse, FundamentalsSyncResponse
+from app.services.fundamentals_service import FundamentalsService
 from app.services.historical_sync_service import HistoricalSyncService
 from app.services.provider_diagnostics_service import ProviderDiagnosticsService
 from app.services.provider_mapping_service import ProviderMappingService
+from app.services.stock_workstation_service import StockWorkstationService
 
 router = APIRouter(prefix="/providers", tags=["Market Data Providers"])
 
@@ -815,3 +820,58 @@ async def revoke_alpaca_token(
         expires_at=meta.expires_at,
         updated_at=meta.updated_at,
     )
+
+
+class FundamentalsSyncRequest(BaseModel):
+    symbol: str = Field(min_length=1, max_length=32)
+    exchange: str | None = Field(default=None, max_length=16)
+    market: str | None = Field(default=None, max_length=8)
+
+
+@router.get(
+    "/fundamentals/health",
+    response_model=list[FundamentalsProviderHealthResponse],
+    summary="Get secret-free health & licensing status of India and US fundamentals providers",
+)
+async def get_fundamentals_providers_health(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    app_settings: Annotated[Settings, Depends(get_app_settings)],
+    auth_context: Annotated[AuthContext | None, Depends(get_optional_auth_context)] = None,
+) -> list[FundamentalsProviderHealthResponse]:
+    acting_email = auth_context.user.email if auth_context is not None else None
+    service = FundamentalsService(db, app_settings)
+    return await service.get_providers_health(acting_user_email=acting_email)
+
+
+@router.post(
+    "/fundamentals/{provider_key}/sync",
+    response_model=FundamentalsSyncResponse,
+    summary="Trigger idempotent fundamentals provider sync for an instrument (owner-only)",
+)
+async def sync_fundamentals_for_instrument(
+    provider_key: str,
+    payload: FundamentalsSyncRequest,
+    auth_context: Annotated[AuthContext, Depends(require_csrf)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    app_settings: Annotated[Settings, Depends(get_app_settings)],
+    workstation_service: Annotated[
+        StockWorkstationService, Depends(get_stock_workstation_service)
+    ],
+) -> FundamentalsSyncResponse:
+    primary, _ = await workstation_service.resolve_instrument(
+        symbol_param=payload.symbol,
+        exchange=payload.exchange,
+        market=payload.market,
+    )
+    service = FundamentalsService(db, app_settings)
+    try:
+        return await service.trigger_owner_sync(
+            provider_key=provider_key,
+            instrument=primary,
+            acting_user_email=auth_context.user.email,
+        )
+    except (ProviderUnavailableError, ProviderAuthExpiredError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc

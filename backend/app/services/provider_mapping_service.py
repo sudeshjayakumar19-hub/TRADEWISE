@@ -12,6 +12,8 @@ from app.models.market_data_ops import InstrumentProviderMapping
 from app.providers.credentials import ALPACA_PROVIDER_KEY, UPSTOX_PROVIDER_KEY
 from app.providers.sample_catalog import SAMPLE_INSTRUMENTS
 
+SEC_EDGAR_PROVIDER_KEY = "sec_edgar"
+
 _ISIN_PATTERN = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}[0-9]$")
 
 
@@ -129,6 +131,23 @@ class ProviderMappingService:
                     provider_symbol=spec.alpaca_symbol,
                     provider_token=spec.alpaca_symbol,
                     exchange_segment=inst.exchange,
+                )
+                if status_flag == "created":
+                    created += 1
+                elif status_flag == "updated":
+                    updated += 1
+                else:
+                    unchanged += 1
+
+            # SEC EDGAR 10-digit CIK mapping for US SEC-reporting equities
+            if spec.sec_cik:
+                cik10 = spec.sec_cik.zfill(10)
+                status_flag = await self._upsert_mapping(
+                    instrument_id=inst.id,
+                    provider_key=SEC_EDGAR_PROVIDER_KEY,
+                    provider_symbol=inst.symbol,
+                    provider_token=f"CIK{cik10}",
+                    exchange_segment="SEC_EDGAR",
                 )
                 if status_flag == "created":
                     created += 1

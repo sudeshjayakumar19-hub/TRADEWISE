@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -7,13 +9,31 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.v1.news import _parse_configured_rss_feeds
 from app.api.v1.router import api_v1_router
 from app.core.config import settings
-from app.core.database import engine
+from app.core.database import AsyncSessionLocal, engine
 from app.core.logging import configure_logging
 from app.providers.engine import aclose_market_data_engine, get_market_data_engine
+from app.services.news_service import NewsAndEventsService
 
 logger = logging.getLogger(__name__)
+
+
+async def _news_auto_refresh_loop() -> None:
+    """Periodic background refresh when NEWS_AUTO_REFRESH_ENABLED=True outside sample mode."""
+    interval_sec = max(60, int(settings.NEWS_REFRESH_INTERVAL_MINUTES) * 60)
+    feeds = _parse_configured_rss_feeds(settings.NEWS_RSS_FEEDS_JSON)
+    while True:
+        try:
+            async with AsyncSessionLocal() as db:
+                svc = NewsAndEventsService(db=db, app_settings=settings)
+                await svc.refresh_feeds(rss_feeds=feeds)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # pragma: no cover - background loop guard
+            logger.warning("Scheduled news refresh failed: %s", exc)
+        await asyncio.sleep(interval_sec)
 
 
 @asynccontextmanager
@@ -28,7 +48,14 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         settings.database_dialect,
     )
     get_market_data_engine(settings)
+    news_task: asyncio.Task[None] | None = None
+    if settings.NEWS_AUTO_REFRESH_ENABLED and settings.DATA_LICENSE_MODE != "sample":
+        news_task = asyncio.create_task(_news_auto_refresh_loop())
     yield
+    if news_task is not None:
+        news_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await news_task
     await aclose_market_data_engine()
     await engine.dispose()
     logger.info("Shutting down %s", settings.APP_NAME)

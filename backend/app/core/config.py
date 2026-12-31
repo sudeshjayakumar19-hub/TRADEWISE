@@ -66,6 +66,25 @@ class Settings(BaseSettings):
     COMMERCIAL_IN_LICENSE_CONFIRMED: bool = False
     COMMERCIAL_US_LICENSE_CONFIRMED: bool = False
 
+    # Separate Fundamentals provider routing & licensing (Phase 2 M2.2)
+    # Default remains strictly 'sample' until explicitly configured.
+    IN_FUNDAMENTALS_PROVIDER: Literal[
+        "sample",
+        "upstox_personal_fundamentals",
+        "commercial_in_fundamentals",
+    ] = "sample"
+    US_FUNDAMENTALS_PROVIDER: Literal[
+        "sample",
+        "sec_edgar",
+        "commercial_us_fundamentals",
+    ] = "sample"
+    SEC_EDGAR_USER_AGENT: str | None = None
+    SEC_EDGAR_BASE_URL: str = "https://data.sec.gov"
+    SEC_EDGAR_TICKERS_URL: str = "https://www.sec.gov/files/company_tickers.json"
+    SEC_EDGAR_RATE_LIMIT_RPS: float = 8.0
+    FUNDAMENTALS_CACHE_TTL_SECONDS: int = 3600
+    FUNDAMENTALS_STALE_DAYS: int = 180
+
     # Backend-only provider credentials (populated via backend/.env in M1.3+; never exposed)
     UPSTOX_API_KEY: str | None = None
     UPSTOX_API_SECRET: str | None = None
@@ -103,6 +122,24 @@ class Settings(BaseSettings):
     PROVIDER_RETRY_MAX_DELAY_SECONDS: float = 8.0
     PROVIDER_CIRCUIT_BREAKER_THRESHOLD: int = 5
     PROVIDER_CIRCUIT_BREAKER_COOLDOWN_SECONDS: int = 60
+
+    # Phase 4: Market News & Events Intelligence auto-refresh settings
+    NEWS_AUTO_REFRESH_ENABLED: bool = False
+    NEWS_REFRESH_INTERVAL_MINUTES: int = 30
+    NEWS_RSS_FEEDS_JSON: str = "[]"
+
+    # Phase 5: Optional Web Push (VAPID) credentials (backend-only private key)
+    VAPID_PUBLIC_KEY: str | None = None
+    VAPID_PRIVATE_KEY: str | None = None
+    VAPID_SUBJECT: str = "mailto:notifications@tradewise.local"
+
+    # Phase 6: AI Research Studio backend-only LLM provider settings
+    # Default 'deterministic' runs 100% offline grounded analysis with zero external keys required.
+    AI_PROVIDER: Literal["deterministic", "gemini", "openai_compatible"] = "deterministic"
+    AI_MODEL: str = "gemini-2.5-flash"
+    AI_API_KEY: str | None = None
+    AI_BASE_URL: str | None = None
+    AI_DAILY_USER_REQUEST_LIMIT: int = 60
 
     @field_validator("PERSONAL_DATA_OWNER_EMAIL", mode="before")
     @classmethod
@@ -169,6 +206,15 @@ class Settings(BaseSettings):
                         f"{market_code}_MARKET_PROVIDER='{provider_key}' is not allowed when "
                         "DATA_LICENSE_MODE='sample'."
                     )
+            for market_code, f_provider in (
+                ("IN", self.IN_FUNDAMENTALS_PROVIDER),
+                ("US", self.US_FUNDAMENTALS_PROVIDER),
+            ):
+                if f_provider != "sample":
+                    raise ValueError(
+                        f"{market_code}_FUNDAMENTALS_PROVIDER='{f_provider}' is not allowed when "
+                        "DATA_LICENSE_MODE='sample'."
+                    )
             return self
 
         if self.DATA_LICENSE_MODE == "personal_single_user":
@@ -183,11 +229,23 @@ class Settings(BaseSettings):
                         f"{market_code}_MARKET_PROVIDER='{provider_key}' requires "
                         "DATA_LICENSE_MODE='commercial_licensed'."
                     )
-            has_personal = any(p in personal_providers for p in configured.values())
+            if self.IN_FUNDAMENTALS_PROVIDER == "commercial_in_fundamentals":
+                raise ValueError(
+                    "IN_FUNDAMENTALS_PROVIDER='commercial_in_fundamentals' requires "
+                    "DATA_LICENSE_MODE='commercial_licensed'."
+                )
+            if self.US_FUNDAMENTALS_PROVIDER == "commercial_us_fundamentals":
+                raise ValueError(
+                    "US_FUNDAMENTALS_PROVIDER='commercial_us_fundamentals' requires "
+                    "DATA_LICENSE_MODE='commercial_licensed'."
+                )
+            has_personal = any(p in personal_providers for p in configured.values()) or (
+                self.IN_FUNDAMENTALS_PROVIDER == "upstox_personal_fundamentals"
+            )
             if has_personal and not self.PERSONAL_DATA_OWNER_EMAIL:
                 raise ValueError(
                     "PERSONAL_DATA_OWNER_EMAIL must be configured when using personal-mode "
-                    "market data providers so access is strictly restricted to the owner account."
+                    "market or fundamentals providers so access is strictly owner-restricted."
                 )
             return self
 
@@ -198,6 +256,11 @@ class Settings(BaseSettings):
                         f"{market_code}_MARKET_PROVIDER='{provider_key}' is personal-use only "
                         "and strictly prohibited under DATA_LICENSE_MODE='commercial_licensed'."
                     )
+            if self.IN_FUNDAMENTALS_PROVIDER == "upstox_personal_fundamentals":
+                raise ValueError(
+                    "IN_FUNDAMENTALS_PROVIDER='upstox_personal_fundamentals' is personal-use "
+                    "only and strictly prohibited under DATA_LICENSE_MODE='commercial_licensed'."
+                )
             if (
                 self.IN_MARKET_PROVIDER == "commercial_in"
                 and not self.COMMERCIAL_IN_LICENSE_CONFIRMED
@@ -211,6 +274,22 @@ class Settings(BaseSettings):
             ):
                 raise ValueError(
                     "COMMERCIAL_US_LICENSE_CONFIRMED must be true before enabling commercial_us."
+                )
+            if (
+                self.IN_FUNDAMENTALS_PROVIDER == "commercial_in_fundamentals"
+                and not self.COMMERCIAL_IN_LICENSE_CONFIRMED
+            ):
+                raise ValueError(
+                    "COMMERCIAL_IN_LICENSE_CONFIRMED must be true before enabling "
+                    "commercial_in_fundamentals."
+                )
+            if (
+                self.US_FUNDAMENTALS_PROVIDER == "commercial_us_fundamentals"
+                and not self.COMMERCIAL_US_LICENSE_CONFIRMED
+            ):
+                raise ValueError(
+                    "COMMERCIAL_US_LICENSE_CONFIRMED must be true before enabling "
+                    "commercial_us_fundamentals."
                 )
         return self
 

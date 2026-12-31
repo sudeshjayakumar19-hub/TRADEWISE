@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 ThemeValue = Literal["light", "dark", "system"]
 MarketValue = Literal["IN", "US"]
 CurrencyValue = Literal["INR", "USD"]
+DensityValue = Literal["comfortable", "compact"]
 
 
 class UserPreferencesResponse(BaseModel):
@@ -19,6 +20,8 @@ class UserPreferencesResponse(BaseModel):
     theme: ThemeValue
     default_market: MarketValue
     default_currency: CurrencyValue
+    density_mode: DensityValue = "comfortable"
+    dashboard_config_json: str | None = None
     updated_at: datetime
 
 
@@ -48,3 +51,5 @@ class UpdatePreferencesRequest(BaseModel):
 
     theme: ThemeValue | None = None
     default_market: MarketValue | None = None
+    density_mode: DensityValue | None = None
+    dashboard_config_json: str | None = Field(default=None, max_length=4000)

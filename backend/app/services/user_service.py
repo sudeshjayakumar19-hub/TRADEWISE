@@ -67,6 +67,10 @@ class UserService:
             market_def = MARKET_REGISTRY[MarketCode(payload.default_market)]
             preferences.default_market = market_def.code.value
             preferences.default_currency = market_def.currency.value
+        if payload.density_mode is not None:
+            preferences.density_mode = payload.density_mode
+        if payload.dashboard_config_json is not None:
+            preferences.dashboard_config_json = payload.dashboard_config_json
         await self._db.commit()
         await self._db.refresh(preferences)
         return preferences

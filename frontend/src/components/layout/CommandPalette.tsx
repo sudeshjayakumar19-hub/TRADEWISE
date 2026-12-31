@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CandlestickChart,
   Globe2,
@@ -12,9 +12,9 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { DESKTOP_NAV_PILLARS } from "@/config/navigation";
-import { ROUTES } from "@/config/routes";
+import { buildStockWorkstationPath, ROUTES } from "@/config/routes";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { useWorkspace } from "@/context/WorkspaceContext";
@@ -46,6 +46,7 @@ export function CommandPalette() {
   const { isAuthenticated } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -53,18 +54,80 @@ export function CommandPalette() {
   const [loadedInstruments, setLoadedInstruments] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const closeReasonRef = useRef<"dismiss" | "navigate" | "action">("dismiss");
+  const prevRouteRef = useRef(`${location.pathname}${location.search}`);
 
-  // Focus input when opened and restore focus on close
+  const handleDismiss = useCallback(() => {
+    closeReasonRef.current = "dismiss";
+    closeCommandPalette();
+  }, [closeCommandPalette]);
+
+  const executeEntry = useCallback(
+    (entry: CommandEntry) => {
+      const isNavigation = entry.group !== "Workspace";
+      closeReasonRef.current = isNavigation ? "navigate" : "action";
+      if (isNavigation) {
+        // Never bounce focus back onto the "Open command palette" trigger button when navigating.
+        previouslyFocusedRef.current = null;
+      }
+      inputRef.current?.blur();
+      closeCommandPalette();
+      entry.onSelect();
+    },
+    [closeCommandPalette],
+  );
+
+  // Ensure the palette always closes if the route changes while open
+  useEffect(() => {
+    const currentRoute = `${location.pathname}${location.search}`;
+    if (prevRouteRef.current !== currentRoute) {
+      prevRouteRef.current = currentRoute;
+      if (commandPaletteOpen) {
+        closeReasonRef.current = "navigate";
+        previouslyFocusedRef.current = null;
+        closeCommandPalette();
+      }
+    }
+  }, [location.pathname, location.search, commandPaletteOpen, closeCommandPalette]);
+
+  // Focus input when opened; on close, restore focus asynchronously (dismiss/action)
+  // or focus #main-content (navigation) so in-flight Enter/keypress events never reactivate
+  // the header's "Open command palette" button.
   useEffect(() => {
     if (commandPaletteOpen) {
-      previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
+      const activeEl = document.activeElement;
+      if (activeEl instanceof HTMLElement && !dialogRef.current?.contains(activeEl)) {
+        previouslyFocusedRef.current = activeEl;
+      }
+      closeReasonRef.current = "dismiss";
       setQuery("");
       setActiveIndex(0);
-      requestAnimationFrame(() => inputRef.current?.focus());
-    } else if (previouslyFocusedRef.current) {
-      previouslyFocusedRef.current.focus();
+      const rafId = requestAnimationFrame(() => inputRef.current?.focus());
+      return () => cancelAnimationFrame(rafId);
+    }
+
+    if (closeReasonRef.current === "navigate") {
       previouslyFocusedRef.current = null;
+      const rafId = requestAnimationFrame(() => {
+        const mainEl = document.getElementById("main-content");
+        if (mainEl instanceof HTMLElement) {
+          mainEl.focus({ preventScroll: true });
+        }
+      });
+      return () => cancelAnimationFrame(rafId);
+    }
+
+    const restoreTarget = previouslyFocusedRef.current;
+    previouslyFocusedRef.current = null;
+    if (restoreTarget) {
+      const timerId = window.setTimeout(() => {
+        if (restoreTarget.isConnected) {
+          restoreTarget.focus();
+        }
+      }, 0);
+      return () => window.clearTimeout(timerId);
     }
   }, [commandPaletteOpen]);
 
@@ -120,7 +183,6 @@ export function CommandPalette() {
           badge: pillar.label,
           keywords: `${item.label} ${item.description} ${pillar.label} ${item.keywords.join(" ")}`,
           onSelect: () => {
-            closeCommandPalette();
             navigate(item.to);
           },
         });
@@ -138,7 +200,6 @@ export function CommandPalette() {
           badge: "Account",
           keywords: "sign in login account auth",
           onSelect: () => {
-            closeCommandPalette();
             navigate(ROUTES.LOGIN);
           },
         },
@@ -151,7 +212,6 @@ export function CommandPalette() {
           badge: "Account",
           keywords: "register signup create account",
           onSelect: () => {
-            closeCommandPalette();
             navigate(ROUTES.REGISTER);
           },
         },
@@ -170,7 +230,6 @@ export function CommandPalette() {
         keywords: "india inr nse bse nifty sensex reliance tcs",
         onSelect: () => {
           setActiveMarket("IN");
-          closeCommandPalette();
           navigate(`${ROUTES.MARKETS}?market=IN`);
         },
       },
@@ -184,7 +243,6 @@ export function CommandPalette() {
         keywords: "us usa usd nyse nasdaq sp500 dow aapl msft nvda",
         onSelect: () => {
           setActiveMarket("US");
-          closeCommandPalette();
           navigate(`${ROUTES.MARKETS}?market=US`);
         },
       },
@@ -202,9 +260,11 @@ export function CommandPalette() {
         keywords: `${inst.symbol} ${inst.name} ${inst.exchange} ${inst.market} ${inst.currency} ${inst.sector ?? ""}`,
         onSelect: () => {
           setActiveMarket(inst.market);
-          closeCommandPalette();
           navigate(
-            `${ROUTES.MARKETS}?market=${encodeURIComponent(inst.market)}&symbol=${encodeURIComponent(inst.symbol)}`,
+            buildStockWorkstationPath(inst.symbol, {
+              exchange: inst.exchange,
+              market: inst.market,
+            }),
           );
         },
       });
@@ -222,7 +282,6 @@ export function CommandPalette() {
         keywords: "theme dark light mode appearance color",
         onSelect: () => {
           setTheme(resolvedTheme === "dark" ? "light" : "dark");
-          closeCommandPalette();
         },
       },
       {
@@ -238,7 +297,6 @@ export function CommandPalette() {
         keywords: "density compact comfortable spacing layout",
         onSelect: () => {
           toggleDensity();
-          closeCommandPalette();
         },
       },
       {
@@ -251,7 +309,6 @@ export function CommandPalette() {
         keywords: "sidebar rail collapse expand navigation",
         onSelect: () => {
           toggleSidebar();
-          closeCommandPalette();
         },
       },
     );
@@ -263,7 +320,6 @@ export function CommandPalette() {
     resolvedTheme,
     density,
     sidebarCollapsed,
-    closeCommandPalette,
     navigate,
     setActiveMarket,
     setTheme,
@@ -294,9 +350,11 @@ export function CommandPalette() {
   useEffect(() => {
     if (!commandPaletteOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isComposing) return;
       if (event.key === "Escape") {
         event.preventDefault();
-        closeCommandPalette();
+        event.stopPropagation();
+        handleDismiss();
         return;
       }
       if (filtered.length === 0) return;
@@ -314,14 +372,17 @@ export function CommandPalette() {
         event.preventDefault();
         setActiveIndex(filtered.length - 1);
       } else if (event.key === "Enter") {
+        if (event.repeat) return;
         event.preventDefault();
-        const chosen = filtered[activeIndex];
-        if (chosen) chosen.onSelect();
+        event.stopPropagation();
+        const safeIndex = Math.min(activeIndex, filtered.length - 1);
+        const chosen = filtered[safeIndex];
+        if (chosen) executeEntry(chosen);
       }
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [commandPaletteOpen, filtered, activeIndex, closeCommandPalette]);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [commandPaletteOpen, filtered, activeIndex, handleDismiss, executeEntry]);
 
   if (!commandPaletteOpen) {
     return null;
@@ -345,11 +406,12 @@ export function CommandPalette() {
       <button
         type="button"
         aria-label="Close command palette"
-        onClick={closeCommandPalette}
+        onClick={handleDismiss}
         className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
       />
 
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Global command palette"
@@ -376,7 +438,7 @@ export function CommandPalette() {
           />
           <button
             type="button"
-            onClick={closeCommandPalette}
+            onClick={handleDismiss}
             aria-label="Close command palette"
             className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-line bg-surface-muted text-ink-muted hover:text-ink"
           >
@@ -416,7 +478,7 @@ export function CommandPalette() {
                           role="option"
                           aria-selected={isActive}
                           onMouseEnter={() => setActiveIndex(idx)}
-                          onClick={entry.onSelect}
+                          onClick={() => executeEntry(entry)}
                           className={cn(
                             "flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors",
                             isActive

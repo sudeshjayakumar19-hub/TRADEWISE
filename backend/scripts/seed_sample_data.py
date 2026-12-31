@@ -6,9 +6,11 @@ import logging
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal
 from app.models.market import Instrument, MarketCandle
 from app.providers.sample_catalog import SAMPLE_INSTRUMENTS, generate_historical_sample_candles
+from app.services.fundamentals_service import seed_sample_fundamentals
 from app.services.provider_mapping_service import ProviderMappingService
 
 logger = logging.getLogger(__name__)
@@ -62,6 +64,7 @@ async def seed_sample_market_data(db: AsyncSession) -> tuple[int, int]:
             candles_added += len(generated)
 
     mapping_report = await ProviderMappingService(db).bootstrap_verified_mappings(commit=False)
+    fundamentals_seeded = await seed_sample_fundamentals(db, get_settings())
 
     if (
         instruments_added
@@ -69,13 +72,16 @@ async def seed_sample_market_data(db: AsyncSession) -> tuple[int, int]:
         or mapping_report.isins_updated
         or mapping_report.mappings_created
         or mapping_report.mappings_updated
+        or fundamentals_seeded
     ):
         await db.commit()
         logger.info(
-            "Seeded sample catalog: +%d instruments, +%d candles, +%d mappings (%d ISINs updated).",
+            "Seeded sample catalog: +%d instruments, +%d candles, +%d mappings, "
+            "+%d sample company profiles (%d ISINs updated).",
             instruments_added,
             candles_added,
             mapping_report.mappings_created,
+            fundamentals_seeded,
             mapping_report.isins_updated,
         )
     return instruments_added, candles_added

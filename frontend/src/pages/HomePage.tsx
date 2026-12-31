@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { MARKETS, type MarketCode } from "@/config/markets";
-import { ROUTES } from "@/config/routes";
+import { buildStockWorkstationPath, ROUTES } from "@/config/routes";
 import { useAuth } from "@/context/AuthContext";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { fetchBackendHealth, fetchMarketOverview } from "@/lib/api-client";
@@ -362,7 +362,10 @@ export function HomePage() {
                 return (
                   <Link
                     key={idx.id}
-                    to={`${ROUTES.MARKETS}?market=${idx.market}&symbol=${encodeURIComponent(idx.symbol)}`}
+                    to={buildStockWorkstationPath(idx.symbol, {
+                      exchange: idx.exchange,
+                      market: idx.market,
+                    })}
                     className="rounded-xl border border-line bg-surface-muted/40 p-3.5 transition-colors hover:border-brand/40"
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -392,7 +395,10 @@ export function HomePage() {
                 return (
                   <Link
                     key={eq.id}
-                    to={`${ROUTES.MARKETS}?market=${eq.market}&symbol=${encodeURIComponent(eq.symbol)}`}
+                    to={buildStockWorkstationPath(eq.symbol, {
+                      exchange: eq.exchange,
+                      market: eq.market,
+                    })}
                     className="rounded-xl border border-line bg-surface-muted/40 p-3.5 transition-colors hover:border-brand/40"
                   >
                     <div className="flex items-center justify-between gap-2">

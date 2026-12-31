@@ -12,6 +12,8 @@ from app.core.database import get_db
 from app.core.security import constant_time_equals, hash_token, utc_now
 from app.models.user import User, UserSession
 from app.repositories.auth_repo import AuthRepository
+from app.services.ai_research_service import AIResearchStudioService
+from app.services.alerts_service import AlertsAndNotificationsService
 from app.services.auth_service import AuthService
 from app.services.backtest.service import BacktestService
 from app.services.education_service import EducationService
@@ -19,8 +21,12 @@ from app.services.email_service import EmailService
 from app.services.health_service import HealthService
 from app.services.journal_service import JournalService
 from app.services.market_service import MarketService
+from app.services.news_service import NewsAndEventsService
 from app.services.paper_trading_service import PaperTradingService
+from app.services.portfolio_service import PortfolioAnalyticsService
 from app.services.risk_calculator_service import RiskCalculatorService
+from app.services.stock_research_service import StockResearchService
+from app.services.stock_workstation_service import StockWorkstationService
 from app.services.user_service import UserService
 from app.services.watchlist_service import WatchlistService
 
@@ -104,6 +110,48 @@ def get_backtest_service(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> BacktestService:
     return BacktestService(db=db)
+
+
+def get_stock_workstation_service(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    app_settings: Annotated[Settings, Depends(get_app_settings)],
+) -> StockWorkstationService:
+    return StockWorkstationService(db=db, app_settings=app_settings)
+
+
+def get_stock_research_service(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    app_settings: Annotated[Settings, Depends(get_app_settings)],
+) -> StockResearchService:
+    return StockResearchService(db=db, app_settings=app_settings)
+
+
+def get_portfolio_service(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    app_settings: Annotated[Settings, Depends(get_app_settings)],
+) -> PortfolioAnalyticsService:
+    return PortfolioAnalyticsService(db=db, app_settings=app_settings)
+
+
+def get_news_service(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    app_settings: Annotated[Settings, Depends(get_app_settings)],
+) -> NewsAndEventsService:
+    return NewsAndEventsService(db=db, app_settings=app_settings)
+
+
+def get_alerts_service(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    app_settings: Annotated[Settings, Depends(get_app_settings)],
+) -> AlertsAndNotificationsService:
+    return AlertsAndNotificationsService(db=db, app_settings=app_settings)
+
+
+def get_ai_research_service(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    app_settings: Annotated[Settings, Depends(get_app_settings)],
+) -> AIResearchStudioService:
+    return AIResearchStudioService(db=db, app_settings=app_settings)
 
 
 async def get_optional_auth_context(
@@ -198,6 +246,8 @@ async def require_csrf(
 
 __all__ = [
     "AuthContext",
+    "get_ai_research_service",
+    "get_alerts_service",
     "get_app_settings",
     "get_auth_service",
     "get_backtest_service",
@@ -208,9 +258,13 @@ __all__ = [
     "get_health_service",
     "get_journal_service",
     "get_market_service",
+    "get_news_service",
     "get_optional_auth_context",
     "get_paper_trading_service",
+    "get_portfolio_service",
     "get_risk_calculator_service",
+    "get_stock_research_service",
+    "get_stock_workstation_service",
     "get_user_service",
     "get_watchlist_service",
     "require_csrf",

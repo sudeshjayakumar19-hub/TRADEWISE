@@ -9,6 +9,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     String,
+    Text,
     UniqueConstraint,
     Uuid,
     func,
@@ -68,6 +69,10 @@ class UserPreferences(UUIDMixin, TimestampMixin, Base):
             "OR (default_market = 'US' AND default_currency = 'USD')",
             name="market_currency_match",
         ),
+        CheckConstraint(
+            "density_mode IN ('comfortable', 'compact')",
+            name="density_mode_valid",
+        ),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -80,6 +85,13 @@ class UserPreferences(UUIDMixin, TimestampMixin, Base):
     theme: Mapped[str] = mapped_column(String(16), default="system", nullable=False)
     default_market: Mapped[str] = mapped_column(String(8), default="IN", nullable=False)
     default_currency: Mapped[str] = mapped_column(String(8), default="INR", nullable=False)
+    density_mode: Mapped[str] = mapped_column(
+        String(16),
+        default="comfortable",
+        server_default="comfortable",
+        nullable=False,
+    )
+    dashboard_config_json: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     user: Mapped[User] = relationship(back_populates="preferences")
 

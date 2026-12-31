@@ -16,6 +16,23 @@ import { NotFoundPage } from "@/pages/NotFoundPage";
 const MarketsDashboardPage = lazy(() =>
   import("@/pages/markets/MarketsDashboardPage").then((m) => ({ default: m.MarketsDashboardPage })),
 );
+const MarketNewsPage = lazy(() =>
+  import("@/pages/news/MarketNewsPage").then((m) => ({ default: m.MarketNewsPage })),
+);
+const AIResearchStudioPage = lazy(() =>
+  import("@/pages/research/AIResearchStudioPage").then((m) => ({
+    default: m.AIResearchStudioPage,
+  })),
+);
+const StockWorkstationPage = lazy(() =>
+  import("@/pages/stocks/StockWorkstationPage").then((m) => ({ default: m.StockWorkstationPage })),
+);
+const PortfolioPage = lazy(() =>
+  import("@/pages/portfolio/PortfolioPage").then((m) => ({ default: m.PortfolioPage })),
+);
+const AlertsPage = lazy(() =>
+  import("@/pages/alerts/AlertsPage").then((m) => ({ default: m.AlertsPage })),
+);
 const PaperTradingPage = lazy(() =>
   import("@/pages/trading/PaperTradingPage").then((m) => ({ default: m.PaperTradingPage })),
 );
@@ -76,8 +93,11 @@ export function AppRoutes() {
           <Route path={ROUTES.FORGOT_PASSWORD} element={<ForgotPasswordPage />} />
           <Route path={ROUTES.RESET_PASSWORD} element={<ResetPasswordPage />} />
 
-          {/* Markets Dashboard */}
+          {/* Markets Dashboard, Stock Workstation & Portfolio Analytics */}
           <Route path={ROUTES.MARKETS} element={<MarketsDashboardPage />} />
+          <Route path={ROUTES.NEWS} element={<MarketNewsPage />} />
+          <Route path={ROUTES.STOCK_DETAIL} element={<StockWorkstationPage />} />
+          <Route path={ROUTES.PORTFOLIO} element={<PortfolioPage />} />
 
           {/* Protected User Settings & Paper Trading Simulator */}
           <Route
@@ -93,6 +113,22 @@ export function AppRoutes() {
             element={
               <ProtectedRoute>
                 <PaperTradingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path={ROUTES.ALERTS}
+            element={
+              <ProtectedRoute>
+                <AlertsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path={ROUTES.RESEARCH}
+            element={
+              <ProtectedRoute>
+                <AIResearchStudioPage />
               </ProtectedRoute>
             }
           />

@@ -5,7 +5,7 @@ export type MarketSessionStatus = "OPEN" | "CLOSED" | "PRE_MARKET" | "POST_MARKE
 export type RedistributionScope = "SAMPLE_ONLY" | "PERSONAL_ONLY" | "COMMERCIAL_DISPLAY";
 export type CandleInterval = "1m" | "5m" | "15m" | "1h" | "1d" | "1w" | "1mo";
 export type CandleRange = "1d" | "5d" | "1m" | "3m" | "6m" | "1y" | "all";
-export type IndicatorKey = "sma" | "ema" | "rsi" | "macd" | "bbands" | "vwap";
+export type IndicatorKey = "sma" | "ema" | "rsi" | "macd" | "bbands" | "vwap" | "atr";
 export type IndicatorCategory = "overlay" | "oscillator";
 
 export interface DataProvenance {

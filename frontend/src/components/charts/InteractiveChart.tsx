@@ -51,6 +51,7 @@ const INDICATOR_TOGGLES: { key: IndicatorKey; label: string; group: "overlay" | 
   { key: "vwap", label: "VWAP", group: "overlay" },
   { key: "rsi", label: "RSI (14)", group: "oscillator" },
   { key: "macd", label: "MACD (12,26,9)", group: "oscillator" },
+  { key: "atr", label: "ATR (14)", group: "oscillator" },
 ];
 
 interface InteractiveChartProps {

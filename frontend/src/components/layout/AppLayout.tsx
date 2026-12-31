@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import {
+  Bell,
+  Download,
   LayoutGrid,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
   SlidersHorizontal,
+  Sparkles,
   TrendingUp,
+  WifiOff,
   X,
 } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -19,9 +23,10 @@ import {
 import { ROUTES } from "@/config/routes";
 import { useAuth } from "@/context/AuthContext";
 import { useWorkspace } from "@/context/WorkspaceContext";
-import { fetchMarketProvidersStatus } from "@/lib/api-client";
+import { fetchMarketProvidersStatus, fetchNotifications } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import type { MarketProvidersStatusResponse } from "@/types/market";
+import { AICopilotDrawer } from "@/components/ai/AICopilotDrawer";
 import { CommandPalette } from "@/components/layout/CommandPalette";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Badge } from "@/components/ui/Badge";
@@ -38,9 +43,46 @@ export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
   const [providersStatus, setProvidersStatus] = useState<MarketProvidersStatusResponse | null>(
     null,
   );
+  const [unreadAlerts, setUnreadAlerts] = useState(0);
+  const [isOffline, setIsOffline] = useState(
+    typeof navigator !== "undefined" ? !navigator.onLine : false,
+  );
+  const [installPromptEvent, setInstallPromptEvent] = useState<{
+    prompt: () => Promise<void>;
+  } | null>(null);
+
+  useEffect(() => {
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    const onBeforeInstall = (event: Event) => {
+      event.preventDefault();
+      setInstallPromptEvent(event as unknown as { prompt: () => Promise<void> });
+    };
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setUnreadAlerts(0);
+      return;
+    }
+    const controller = new AbortController();
+    void fetchNotifications({ unreadOnly: true, limit: 10 }, controller.signal)
+      .then((res) => setUnreadAlerts(res.unread_count ?? 0))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [isAuthenticated, location.pathname]);
 
   // Close mobile "More" drawer whenever navigation completes
   useEffect(() => {
@@ -288,6 +330,19 @@ export function AppLayout() {
           <span className="block sm:inline">{topBannerSummary}</span>
         </div>
 
+        {isOffline && (
+          <div
+            role="status"
+            className="flex items-center justify-center gap-2 border-b border-amber-500/30 bg-amber-500/15 px-4 py-1.5 text-xs font-medium text-amber-500"
+          >
+            <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              You are offline. Cached Trading Academy lessons remain available; live quotes and
+              simulated trading require connectivity.
+            </span>
+          </div>
+        )}
+
         {/* Global Top Utility Bar */}
         <header className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
           <div className="flex h-14 items-center justify-between gap-2 px-4 sm:h-16 sm:gap-3 sm:px-6 lg:px-8">
@@ -353,6 +408,47 @@ export function AppLayout() {
                 </span>
               </button>
 
+              {installPromptEvent && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void installPromptEvent.prompt().finally(() => setInstallPromptEvent(null));
+                  }}
+                  aria-label="Install TRADEWISE app"
+                  className="hidden h-9 items-center gap-1.5 rounded-lg border border-brand/40 bg-brand/10 px-2.5 text-xs font-semibold text-brand hover:bg-brand/20 sm:inline-flex"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span className="hidden xl:inline">Install App</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setCopilotOpen(true)}
+                aria-label="Open AI Research Copilot"
+                title="Ask TRADEWISE AI Copilot"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-brand/40 bg-brand/10 px-2.5 text-xs font-semibold text-brand hover:bg-brand/20"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Ask AI</span>
+              </button>
+
+              {isAuthenticated && (
+                <Link
+                  to={ROUTES.ALERTS}
+                  aria-label={`Smart alerts (${unreadAlerts} unread)`}
+                  title="Smart Alerts & Notifications"
+                  className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-muted hover:border-brand/50 hover:text-ink"
+                >
+                  <Bell className="h-4 w-4" aria-hidden="true" />
+                  {unreadAlerts > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 font-mono text-[10px] font-bold text-brand-foreground">
+                      {unreadAlerts > 9 ? "9+" : unreadAlerts}
+                    </span>
+                  )}
+                </Link>
+              )}
+
               <ThemeToggle />
             </div>
           </div>
@@ -360,8 +456,9 @@ export function AppLayout() {
 
         <main
           id="main-content"
+          tabIndex={-1}
           className={cn(
-            "mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-8",
+            "mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-5 focus:outline-none sm:px-6 lg:px-8 lg:pb-8",
             density === "compact" ? "py-4" : "py-6",
           )}
         >
@@ -543,6 +640,12 @@ export function AppLayout() {
 
       {/* Global Keyboard-Accessible Command Palette (Cmd+K / Ctrl+K) */}
       <CommandPalette />
+
+      {/* Contextual AI Research Copilot Slide-Over Drawer */}
+      <AICopilotDrawer
+        open={copilotOpen}
+        onClose={() => setCopilotOpen(false)}
+      />
     </div>
   );
 }

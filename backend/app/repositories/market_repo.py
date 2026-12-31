@@ -49,6 +49,29 @@ class MarketRepository:
         result = await self._db.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def find_instruments_by_symbol(
+        self,
+        symbol: str,
+        *,
+        exchange: str | None = None,
+        market: str | None = None,
+    ) -> list[Instrument]:
+        """Find active instruments by symbol (case-insensitive) with optional exchange/market."""
+        cleaned = symbol.strip().upper()
+        if not cleaned:
+            return []
+        stmt = select(Instrument).where(
+            Instrument.symbol == cleaned,
+            Instrument.is_active.is_(True),
+        )
+        if exchange:
+            stmt = stmt.where(Instrument.exchange == exchange.strip().upper())
+        if market:
+            stmt = stmt.where(Instrument.market == market.strip().upper())
+        stmt = stmt.order_by(Instrument.market.asc(), Instrument.exchange.asc())
+        result = await self._db.execute(stmt)
+        return list(result.scalars().all())
+
     async def get_instruments_by_ids(
         self,
         instrument_ids: list[uuid.UUID],

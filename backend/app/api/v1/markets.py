@@ -1,11 +1,17 @@
 from __future__ import annotations
 
 import uuid
+from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.api.deps import AuthContext, get_market_service, get_optional_auth_context
+from app.api.deps import (
+    AuthContext,
+    get_market_service,
+    get_optional_auth_context,
+    get_stock_research_service,
+)
 from app.providers.base import CandleInterval, CandleRange
 from app.schemas.market import (
     BatchQuotesResponse,
@@ -16,8 +22,10 @@ from app.schemas.market import (
     MarketProvidersStatusResponse,
     QuoteSnapshotResponse,
 )
+from app.schemas.stocks import MarketScreenerResponse
 from app.services.indicator_service import INDICATOR_METADATA, IndicatorKey
 from app.services.market_service import MarketService
+from app.services.stock_research_service import StockResearchService
 
 router = APIRouter(tags=["Markets"])
 
@@ -91,6 +99,44 @@ async def get_market_overview(
 ) -> MarketOverviewResponse:
     return await market_service.get_market_overview(
         market_code=market,
+        acting_user_email=_acting_email(auth_context),
+    )
+
+
+@router.get(
+    "/markets/{market}/screener",
+    response_model=MarketScreenerResponse,
+    summary="Filter equities and compute sector breadth strictly within India (IN) or US (US)",
+)
+async def screen_market_equities(
+    market: str,
+    research_service: Annotated[StockResearchService, Depends(get_stock_research_service)],
+    exchange: Annotated[str | None, Query(max_length=16)] = None,
+    sector: Annotated[str | None, Query(max_length=80)] = None,
+    q: Annotated[str | None, Query(max_length=64)] = None,
+    min_price: Annotated[Decimal | None, Query(ge=0)] = None,
+    max_price: Annotated[Decimal | None, Query(ge=0)] = None,
+    min_change_percent: Annotated[Decimal | None, Query()] = None,
+    max_change_percent: Annotated[Decimal | None, Query()] = None,
+    max_pe: Annotated[Decimal | None, Query(gt=0)] = None,
+    min_roe: Annotated[Decimal | None, Query()] = None,
+    sort_by: Annotated[str, Query(max_length=32)] = "market_cap",
+    sort_dir: Annotated[str, Query(max_length=8)] = "desc",
+    auth_context: Annotated[AuthContext | None, Depends(get_optional_auth_context)] = None,
+) -> MarketScreenerResponse:
+    return await research_service.screen_market(
+        market=market,
+        exchange=exchange,
+        sector=sector,
+        query=q,
+        min_price=min_price,
+        max_price=max_price,
+        min_change_percent=min_change_percent,
+        max_change_percent=max_change_percent,
+        max_pe=max_pe,
+        min_roe=min_roe,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
         acting_user_email=_acting_email(auth_context),
     )
 

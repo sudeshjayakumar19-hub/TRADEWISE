@@ -1,6 +1,11 @@
 export const ROUTES = {
   HOME: "/",
   MARKETS: "/markets",
+  NEWS: "/news",
+  RESEARCH: "/research",
+  STOCK_DETAIL: "/stocks/:symbol",
+  PORTFOLIO: "/portfolio",
+  ALERTS: "/alerts",
   PAPER_TRADING: "/paper-trading",
   RISK_CALCULATOR: "/risk-calculator",
   JOURNAL: "/journal",
@@ -17,3 +22,15 @@ export const ROUTES = {
   RESET_PASSWORD: "/reset-password",
   SETTINGS: "/settings",
 } as const;
+
+export function buildStockWorkstationPath(
+  symbol: string,
+  options?: { exchange?: string; market?: string },
+): string {
+  const base = `/stocks/${encodeURIComponent(symbol.trim().toUpperCase())}`;
+  const params = new URLSearchParams();
+  if (options?.exchange) params.set("exchange", options.exchange.trim().toUpperCase());
+  if (options?.market) params.set("market", options.market.trim().toUpperCase());
+  const qs = params.toString();
+  return qs ? `${base}?${qs}` : base;
+}

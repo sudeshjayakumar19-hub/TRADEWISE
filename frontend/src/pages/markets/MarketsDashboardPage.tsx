@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
+  ArrowUpRight,
   BookmarkCheck,
   BookmarkPlus,
   Clock,
@@ -11,7 +12,7 @@ import {
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { MARKETS, type MarketCode } from "@/config/markets";
-import { ROUTES } from "@/config/routes";
+import { buildStockWorkstationPath, ROUTES } from "@/config/routes";
 import { useAuth } from "@/context/AuthContext";
 import { useMarketStream } from "@/hooks/useMarketStream";
 import {
@@ -47,6 +48,7 @@ import type {
 } from "@/types/market";
 import { DataSourceBadge } from "@/components/charts/DataSourceBadge";
 import { InteractiveChart } from "@/components/charts/InteractiveChart";
+import { MarketScreenerPanel } from "@/components/markets/MarketScreenerPanel";
 import { ProviderHealthDrawer } from "@/components/markets/ProviderHealthDrawer";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
@@ -622,6 +624,25 @@ export function MarketsDashboardPage() {
       {/* Main Trading Workspace: Chart + Exchange Directory + Watchlist Panel */}
       <div className="grid gap-6 xl:grid-cols-12">
         <div className="min-w-0 space-y-6 xl:col-span-8">
+          {selectedInstrument && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="neutral">{selectedInstrument.exchange}</Badge>
+                <span className="font-semibold text-ink">{selectedInstrument.name}</span>
+              </div>
+              <Link
+                to={buildStockWorkstationPath(selectedInstrument.symbol, {
+                  exchange: selectedInstrument.exchange,
+                  market: selectedInstrument.market,
+                })}
+                className="inline-flex items-center gap-1 rounded-lg bg-brand/15 px-3 py-1 font-semibold text-brand transition-colors hover:bg-brand/25"
+              >
+                Open Workstation
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          )}
+
           <InteractiveChart
             instrumentName={selectedInstrument?.name ?? ""}
             candleData={candleData}
@@ -754,6 +775,16 @@ export function MarketsDashboardPage() {
                         <td className="py-2.5 text-right">
                           <div className="inline-flex items-center gap-1.5">
                             <Link
+                              to={buildStockWorkstationPath(inst.symbol, {
+                                exchange: inst.exchange,
+                                market: inst.market,
+                              })}
+                              className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink hover:border-brand/50 hover:text-brand"
+                            >
+                              Workstation
+                              <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                            </Link>
+                            <Link
                               to={`${ROUTES.PAPER_TRADING}?market=${inst.market}&symbol=${encodeURIComponent(inst.symbol)}`}
                               className="inline-flex items-center gap-1 rounded-lg bg-brand/15 px-2.5 py-1 text-[11px] font-semibold text-brand hover:bg-brand/25"
                             >
@@ -826,6 +857,9 @@ export function MarketsDashboardPage() {
           />
         </div>
       </div>
+      {/* Market-Scoped Stock Screener & Sector Breadth (M2.4) */}
+      <MarketScreenerPanel market={market} />
+
       <ProviderHealthDrawer
         open={healthDrawerOpen}
         onClose={() => setHealthDrawerOpen(false)}

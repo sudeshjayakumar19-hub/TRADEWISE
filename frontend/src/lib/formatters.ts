@@ -68,3 +68,78 @@ export function formatHistoricalDate(isoOrUnix: string | number): string {
     timeZone: "UTC",
   }).format(date);
 }
+
+/**
+ * Format large base-currency monetary figures cleanly without ever mixing currencies:
+ * - INR -> Crores (₹1,08,512 Cr)
+ * - USD -> Trillions / Billions / Millions ($3.48T, $416.25B, $850.40M)
+ */
+export function formatCompactMonetary(
+  value: string | number | null | undefined,
+  currency: CurrencyCode,
+): string {
+  if (value === null || value === undefined || value === "") {
+    return "N/A";
+  }
+  const num = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(num)) {
+    return "N/A";
+  }
+  const sign = num < 0 ? "-" : "";
+  const abs = Math.abs(num);
+
+  if (currency === "INR") {
+    if (abs >= 1e7) {
+      const crores = abs / 1e7;
+      const formatted = new Intl.NumberFormat("en-IN", {
+        minimumFractionDigits: crores >= 100 ? 0 : 2,
+        maximumFractionDigits: crores >= 100 ? 0 : 2,
+      }).format(crores);
+      return `${sign}₹${formatted} Cr`;
+    }
+    return formatCurrency(num, "INR");
+  }
+
+  if (abs >= 1e12) return `${sign}$${(abs / 1e12).toFixed(2)}T`;
+  if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}B`;
+  if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(2)}M`;
+  return formatCurrency(num, "USD");
+}
+
+export function formatPercent(
+  value: string | number | null | undefined,
+  options?: { signed?: boolean },
+): string {
+  if (value === null || value === undefined || value === "") {
+    return "N/A";
+  }
+  const num = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(num)) {
+    return "N/A";
+  }
+  const sign = options?.signed && num > 0 ? "+" : "";
+  return `${sign}${num.toFixed(2)}%`;
+}
+
+export function formatRatio(
+  value: string | number | null | undefined,
+  suffix = "x",
+): string {
+  if (value === null || value === undefined || value === "") {
+    return "N/A";
+  }
+  const num = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(num)) {
+    return "N/A";
+  }
+  return `${num.toFixed(2)}${suffix}`;
+}
+
+export function formatShares(shares: number | null | undefined): string {
+  if (shares === null || shares === undefined || !Number.isFinite(shares)) {
+    return "N/A";
+  }
+  if (shares >= 1e9) return `${(shares / 1e9).toFixed(2)}B`;
+  if (shares >= 1e6) return `${(shares / 1e6).toFixed(2)}M`;
+  return shares.toLocaleString("en-US");
+}

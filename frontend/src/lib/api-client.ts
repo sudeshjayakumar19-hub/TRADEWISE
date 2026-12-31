@@ -1,6 +1,26 @@
 import { env } from "@/config/env";
 import type { MarketCode } from "@/config/markets";
 import type { ThemePreference } from "@/context/ThemeContext";
+import type {
+  AIChatResponse,
+  AIMarketIntelligence,
+  AIPeerCompare,
+  AIPersonalCoach,
+  AISavedBrief,
+  AISessionDetail,
+  AISessionSummary,
+  AIStockAnalysis,
+  AIStudioStatus,
+} from "@/types/ai";
+import type {
+  AlertEvaluationSummary,
+  AlertRule,
+  AlertRuleType,
+  NotificationInbox,
+  NotificationItem,
+  NotificationPreferences,
+  PushVapidConfig,
+} from "@/types/alerts";
 import type { HealthResponse } from "@/types/api";
 import type {
   BacktestDetail,
@@ -35,10 +55,32 @@ import type {
   UpdateJournalEntryPayload,
 } from "@/types/journal";
 import type {
+  InvestmentPlan,
+  PortfolioAnalytics,
+  SipProjection,
+  TrackedHolding,
+} from "@/types/portfolio";
+import type {
+  CorporateEventItem,
+  MacroEventItem,
+  NewsFeedResponse,
+  NewsMarketFilter,
+  NewsRefreshStatus,
+} from "@/types/news";
+import type {
   RiskCalculationInput,
   RiskCalculationResult,
   RiskWorkedExample,
 } from "@/types/risk";
+import type {
+  MarketScreenerResponse,
+  StockCompareResponse,
+  StockFinancialStatements,
+  StockFundamentals,
+  StockMyActivity,
+  StockResearch,
+  StockWorkstationOverview,
+} from "@/types/stocks";
 import type {
   EvaluateOrdersResponse,
   OrderSide,
@@ -349,6 +391,134 @@ export async function fetchInstrumentIndicators(
   });
   return apiRequest<IndicatorsResponse>(
     `/instruments/${encodeURIComponent(instrumentId)}/indicators?${search.toString()}`,
+    { signal },
+  );
+}
+
+// --- Stock Research Workstation (M2.1) ---
+
+export async function fetchStockWorkstationOverview(
+  symbol: string,
+  params?: { exchange?: string | null; market?: string | null },
+  signal?: AbortSignal,
+): Promise<StockWorkstationOverview> {
+  const search = new URLSearchParams();
+  if (params?.exchange) search.set("exchange", params.exchange);
+  if (params?.market) search.set("market", params.market);
+  const qs = search.toString();
+  return apiRequest<StockWorkstationOverview>(
+    `/stocks/${encodeURIComponent(symbol)}${qs ? `?${qs}` : ""}`,
+    { signal },
+  );
+}
+
+export async function fetchStockMyActivity(
+  symbol: string,
+  params?: { exchange?: string | null; market?: string | null },
+  signal?: AbortSignal,
+): Promise<StockMyActivity> {
+  const search = new URLSearchParams();
+  if (params?.exchange) search.set("exchange", params.exchange);
+  if (params?.market) search.set("market", params.market);
+  const qs = search.toString();
+  return apiRequest<StockMyActivity>(
+    `/stocks/${encodeURIComponent(symbol)}/my-activity${qs ? `?${qs}` : ""}`,
+    { signal },
+  );
+}
+
+export async function fetchStockFundamentals(
+  symbol: string,
+  params?: { exchange?: string | null; market?: string | null },
+  signal?: AbortSignal,
+): Promise<StockFundamentals> {
+  const search = new URLSearchParams();
+  if (params?.exchange) search.set("exchange", params.exchange);
+  if (params?.market) search.set("market", params.market);
+  const qs = search.toString();
+  return apiRequest<StockFundamentals>(
+    `/stocks/${encodeURIComponent(symbol)}/fundamentals${qs ? `?${qs}` : ""}`,
+    { signal },
+  );
+}
+
+export async function fetchStockFinancials(
+  symbol: string,
+  params?: {
+    statement?: "all" | "income" | "balance_sheet" | "cash_flow";
+    period_type?: "annual" | "quarterly";
+    consolidation?: "consolidated" | "standalone";
+    limit?: number;
+    exchange?: string | null;
+    market?: string | null;
+  },
+  signal?: AbortSignal,
+): Promise<StockFinancialStatements> {
+  const search = new URLSearchParams();
+  if (params?.statement) search.set("statement", params.statement);
+  if (params?.period_type) search.set("period_type", params.period_type);
+  if (params?.consolidation) search.set("consolidation", params.consolidation);
+  if (params?.limit) search.set("limit", String(params.limit));
+  if (params?.exchange) search.set("exchange", params.exchange);
+  if (params?.market) search.set("market", params.market);
+  const qs = search.toString();
+  return apiRequest<StockFinancialStatements>(
+    `/stocks/${encodeURIComponent(symbol)}/financials${qs ? `?${qs}` : ""}`,
+    { signal },
+  );
+}
+
+export async function fetchStockResearch(
+  symbol: string,
+  params?: { exchange?: string | null; market?: string | null },
+  signal?: AbortSignal,
+): Promise<StockResearch> {
+  const search = new URLSearchParams();
+  if (params?.exchange) search.set("exchange", params.exchange);
+  if (params?.market) search.set("market", params.market);
+  const qs = search.toString();
+  return apiRequest<StockResearch>(
+    `/stocks/${encodeURIComponent(symbol)}/research${qs ? `?${qs}` : ""}`,
+    { signal },
+  );
+}
+
+export async function compareStocks(
+  symbols: string[],
+  market: MarketCode,
+  signal?: AbortSignal,
+): Promise<StockCompareResponse> {
+  const search = new URLSearchParams({
+    symbols: symbols.join(","),
+    market,
+  });
+  return apiRequest<StockCompareResponse>(`/stocks/compare?${search.toString()}`, { signal });
+}
+
+export async function fetchMarketScreener(
+  market: MarketCode,
+  params?: {
+    exchange?: string;
+    sector?: string;
+    q?: string;
+    max_pe?: string;
+    min_roe?: string;
+    sort_by?: string;
+    sort_dir?: "asc" | "desc";
+  },
+  signal?: AbortSignal,
+): Promise<MarketScreenerResponse> {
+  const search = new URLSearchParams();
+  if (params?.exchange && params.exchange !== "ALL") search.set("exchange", params.exchange);
+  if (params?.sector && params.sector !== "ALL") search.set("sector", params.sector);
+  if (params?.q) search.set("q", params.q);
+  if (params?.max_pe) search.set("max_pe", params.max_pe);
+  if (params?.min_roe) search.set("min_roe", params.min_roe);
+  if (params?.sort_by) search.set("sort_by", params.sort_by);
+  if (params?.sort_dir) search.set("sort_dir", params.sort_dir);
+  const qs = search.toString();
+  return apiRequest<MarketScreenerResponse>(
+    `/markets/${encodeURIComponent(market)}/screener${qs ? `?${qs}` : ""}`,
     { signal },
   );
 }
@@ -900,5 +1070,374 @@ export async function revokeProviderOAuthToken(
 ): Promise<ProviderTokenStatusResponse> {
   return apiRequest<ProviderTokenStatusResponse>(`/providers/${provider}/token`, {
     method: "DELETE",
+  });
+}
+
+// --- Phase 3: Portfolio Analytics & SIP Investment Planning ---
+
+export async function fetchPortfolioAnalytics(
+  market: MarketCode,
+  range: "1m" | "3m" | "6m" | "1y" | "all" = "6m",
+  signal?: AbortSignal,
+): Promise<PortfolioAnalytics> {
+  const qs = new URLSearchParams({ market, range }).toString();
+  return apiRequest<PortfolioAnalytics>(`/portfolio/analytics?${qs}`, { signal });
+}
+
+export async function calculateSipProjection(payload: {
+  market: MarketCode;
+  initial_lump_sum: string;
+  monthly_sip_amount: string;
+  annual_step_up_pct: string;
+  horizon_years: number;
+  conservative_return_pct: string;
+  moderate_return_pct: string;
+  optimistic_return_pct: string;
+  inflation_rate_pct: string;
+  target_goal_amount: string | null;
+  actual_invested_so_far: string;
+  actual_current_value: string;
+}): Promise<SipProjection> {
+  return apiRequest<SipProjection>("/portfolio/sip/calculate", {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export async function fetchInvestmentPlans(
+  market?: MarketCode,
+  signal?: AbortSignal,
+): Promise<InvestmentPlan[]> {
+  const qs = market ? `?market=${encodeURIComponent(market)}` : "";
+  return apiRequest<InvestmentPlan[]>(`/portfolio/plans${qs}`, { signal });
+}
+
+export async function createInvestmentPlan(payload: {
+  name: string;
+  market: MarketCode;
+  initial_lump_sum: string;
+  monthly_sip_amount: string;
+  annual_step_up_pct: string;
+  horizon_years: number;
+  expected_return_conservative_pct: string;
+  expected_return_moderate_pct: string;
+  expected_return_optimistic_pct: string;
+  inflation_rate_pct: string;
+  target_goal_amount: string | null;
+  actual_invested_so_far: string;
+  actual_current_value: string;
+}): Promise<InvestmentPlan> {
+  return apiRequest<InvestmentPlan>("/portfolio/plans", {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export async function deleteInvestmentPlan(planId: string): Promise<void> {
+  await apiRequest<void>(`/portfolio/plans/${encodeURIComponent(planId)}`, {
+    method: "DELETE",
+  });
+}
+
+export async function upsertAllocationTarget(payload: {
+  market: MarketCode;
+  target_type: "SECTOR" | "CASH" | "HOLDING";
+  target_key: string;
+  target_weight_pct: string;
+}): Promise<void> {
+  await apiRequest("/portfolio/targets", { method: "POST", body: payload });
+}
+
+export async function deleteAllocationTarget(targetId: string): Promise<void> {
+  await apiRequest<void>(`/portfolio/targets/${encodeURIComponent(targetId)}`, {
+    method: "DELETE",
+  });
+}
+
+export async function fetchTrackedHoldings(
+  market?: MarketCode,
+  signal?: AbortSignal,
+): Promise<TrackedHolding[]> {
+  const qs = market ? `?market=${encodeURIComponent(market)}` : "";
+  return apiRequest<TrackedHolding[]>(`/portfolio/tracked-holdings${qs}`, { signal });
+}
+
+export async function createTrackedHolding(payload: {
+  symbol: string;
+  exchange: string;
+  market: MarketCode;
+  sector?: string;
+  quantity: string;
+  avg_cost_price: string;
+  notes?: string;
+}): Promise<TrackedHolding> {
+  return apiRequest<TrackedHolding>("/portfolio/tracked-holdings", {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export async function deleteTrackedHolding(holdingId: string): Promise<void> {
+  await apiRequest<void>(`/portfolio/tracked-holdings/${encodeURIComponent(holdingId)}`, {
+    method: "DELETE",
+  });
+}
+
+// --- Phase 4: Market News & Events Intelligence ---
+
+export async function fetchMarketNews(
+  params?: {
+    market?: NewsMarketFilter;
+    category?: string;
+    symbol?: string;
+    officialOnly?: boolean;
+    watchlistOnly?: boolean;
+    q?: string;
+    limit?: number;
+  },
+  signal?: AbortSignal,
+): Promise<NewsFeedResponse> {
+  const sp = new URLSearchParams();
+  if (params?.market) sp.set("market", params.market);
+  if (params?.category && params.category !== "ALL") sp.set("category", params.category);
+  if (params?.symbol) sp.set("symbol", params.symbol);
+  if (params?.officialOnly) sp.set("official_only", "true");
+  if (params?.watchlistOnly) sp.set("watchlist_only", "true");
+  if (params?.q) sp.set("q", params.q);
+  if (params?.limit) sp.set("limit", String(params.limit));
+  const qs = sp.toString();
+  return apiRequest<NewsFeedResponse>(`/news${qs ? `?${qs}` : ""}`, { signal });
+}
+
+export async function fetchNewsStatus(signal?: AbortSignal): Promise<NewsRefreshStatus> {
+  return apiRequest<NewsRefreshStatus>("/news/status", { signal });
+}
+
+export async function triggerNewsRefresh(): Promise<NewsRefreshStatus> {
+  return apiRequest<NewsRefreshStatus>("/news/refresh", { method: "POST" });
+}
+
+export async function fetchCorporateEvents(
+  params?: {
+    market?: "ALL" | "IN" | "US";
+    symbol?: string;
+    eventType?: string;
+    scope?: string;
+    watchlistOnly?: boolean;
+  },
+  signal?: AbortSignal,
+): Promise<CorporateEventItem[]> {
+  const sp = new URLSearchParams();
+  if (params?.market) sp.set("market", params.market);
+  if (params?.symbol) sp.set("symbol", params.symbol);
+  if (params?.eventType && params.eventType !== "ALL") sp.set("event_type", params.eventType);
+  if (params?.scope) sp.set("scope", params.scope);
+  if (params?.watchlistOnly) sp.set("watchlist_only", "true");
+  const qs = sp.toString();
+  return apiRequest<CorporateEventItem[]>(`/events/corporate${qs ? `?${qs}` : ""}`, { signal });
+}
+
+export async function fetchMacroEvents(
+  params?: { region?: "ALL" | "IN" | "US" | "GLOBAL"; importance?: string },
+  signal?: AbortSignal,
+): Promise<MacroEventItem[]> {
+  const sp = new URLSearchParams();
+  if (params?.region) sp.set("region", params.region);
+  if (params?.importance && params.importance !== "ALL") sp.set("importance", params.importance);
+  const qs = sp.toString();
+  return apiRequest<MacroEventItem[]>(`/events/macro${qs ? `?${qs}` : ""}`, { signal });
+}
+
+// --- Phase 5: Smart Alerts, Notification Inbox & Web Push ---
+
+export async function fetchAlertRules(
+  market?: MarketCode,
+  signal?: AbortSignal,
+): Promise<AlertRule[]> {
+  const qs = market ? `?market=${encodeURIComponent(market)}` : "";
+  return apiRequest<AlertRule[]>(`/alerts${qs}`, { signal });
+}
+
+export async function createAlertRule(payload: {
+  market: MarketCode;
+  symbol?: string | null;
+  rule_type: AlertRuleType;
+  threshold_value?: string | null;
+  secondary_param?: string | null;
+  cooldown_minutes?: number;
+  notify_in_app?: boolean;
+  notify_push?: boolean;
+  notes?: string | null;
+}): Promise<AlertRule> {
+  return apiRequest<AlertRule>("/alerts", { method: "POST", body: payload });
+}
+
+export async function updateAlertRule(
+  ruleId: string,
+  payload: {
+    is_active?: boolean;
+    threshold_value?: string;
+    cooldown_minutes?: number;
+    notify_in_app?: boolean;
+    notify_push?: boolean;
+    notes?: string;
+  },
+): Promise<AlertRule> {
+  return apiRequest<AlertRule>(`/alerts/${encodeURIComponent(ruleId)}`, {
+    method: "PATCH",
+    body: payload,
+  });
+}
+
+export async function deleteAlertRule(ruleId: string): Promise<void> {
+  await apiRequest<void>(`/alerts/${encodeURIComponent(ruleId)}`, { method: "DELETE" });
+}
+
+export async function evaluateMyAlerts(): Promise<AlertEvaluationSummary> {
+  return apiRequest<AlertEvaluationSummary>("/alerts/evaluate", { method: "POST" });
+}
+
+export async function fetchNotifications(
+  params?: { unreadOnly?: boolean; limit?: number },
+  signal?: AbortSignal,
+): Promise<NotificationInbox> {
+  const sp = new URLSearchParams();
+  if (params?.unreadOnly) sp.set("unread_only", "true");
+  if (params?.limit) sp.set("limit", String(params.limit));
+  const qs = sp.toString();
+  return apiRequest<NotificationInbox>(`/notifications${qs ? `?${qs}` : ""}`, { signal });
+}
+
+export async function markNotificationRead(notificationId: string): Promise<NotificationItem> {
+  return apiRequest<NotificationItem>(
+    `/notifications/${encodeURIComponent(notificationId)}/read`,
+    { method: "POST" },
+  );
+}
+
+export async function markAllNotificationsRead(): Promise<{ marked_read: number }> {
+  return apiRequest<{ marked_read: number }>("/notifications/read-all", { method: "POST" });
+}
+
+export async function fetchNotificationPreferences(
+  signal?: AbortSignal,
+): Promise<NotificationPreferences> {
+  return apiRequest<NotificationPreferences>("/notifications/preferences", { signal });
+}
+
+export async function updateNotificationPreferences(payload: {
+  in_app_enabled?: boolean;
+  push_enabled?: boolean;
+  quiet_hours_enabled?: boolean;
+  quiet_start_hour_utc?: number;
+  quiet_end_hour_utc?: number;
+  max_notifications_per_hour?: number;
+}): Promise<NotificationPreferences> {
+  return apiRequest<NotificationPreferences>("/notifications/preferences", {
+    method: "PATCH",
+    body: payload,
+  });
+}
+
+export async function fetchVapidPublicKey(signal?: AbortSignal): Promise<PushVapidConfig> {
+  return apiRequest<PushVapidConfig>("/push/vapid-public-key", { signal });
+}
+
+export async function registerPushSubscription(payload: {
+  endpoint: string;
+  p256dh_key: string;
+  auth_secret: string;
+  user_agent?: string;
+}): Promise<NotificationPreferences> {
+  return apiRequest<NotificationPreferences>("/push/subscribe", { method: "POST", body: payload });
+}
+
+// --- Phase 6: AI Research Studio & Intelligent Trading Companion ---
+
+export async function fetchAIStudioStatus(signal?: AbortSignal): Promise<AIStudioStatus> {
+  return apiRequest<AIStudioStatus>("/ai/status", { signal });
+}
+
+export async function fetchAIStockAnalysis(
+  symbol: string,
+  market?: MarketCode,
+  signal?: AbortSignal,
+): Promise<AIStockAnalysis> {
+  const qs = market ? `?market=${encodeURIComponent(market)}` : "";
+  return apiRequest<AIStockAnalysis>(
+    `/ai/stocks/${encodeURIComponent(symbol.toUpperCase())}/analysis${qs}`,
+    { signal },
+  );
+}
+
+export async function fetchAIPeerCompare(
+  symbols: string[],
+  market: MarketCode,
+  signal?: AbortSignal,
+): Promise<AIPeerCompare> {
+  const qs = new URLSearchParams({ symbols: symbols.join(","), market }).toString();
+  return apiRequest<AIPeerCompare>(`/ai/stocks/compare?${qs}`, { signal });
+}
+
+export async function fetchAIMarketIntelligence(
+  market: MarketCode,
+  signal?: AbortSignal,
+): Promise<AIMarketIntelligence> {
+  return apiRequest<AIMarketIntelligence>(`/ai/markets/${encodeURIComponent(market)}/intelligence`, {
+    signal,
+  });
+}
+
+export async function fetchAIPersonalCoach(
+  market: MarketCode,
+  signal?: AbortSignal,
+): Promise<AIPersonalCoach> {
+  return apiRequest<AIPersonalCoach>(`/ai/coach/review?market=${encodeURIComponent(market)}`, {
+    signal,
+  });
+}
+
+export async function fetchAISessions(signal?: AbortSignal): Promise<AISessionSummary[]> {
+  return apiRequest<AISessionSummary[]>("/ai/sessions", { signal });
+}
+
+export async function fetchAISessionDetail(
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<AISessionDetail> {
+  return apiRequest<AISessionDetail>(`/ai/sessions/${encodeURIComponent(sessionId)}`, { signal });
+}
+
+export async function sendAIChatPrompt(payload: {
+  prompt: string;
+  session_id?: string | null;
+  context_symbol?: string | null;
+  context_market?: MarketCode | null;
+}): Promise<AIChatResponse> {
+  return apiRequest<AIChatResponse>("/ai/chat", { method: "POST", body: payload });
+}
+
+export async function fetchAISavedBriefs(signal?: AbortSignal): Promise<AISavedBrief[]> {
+  return apiRequest<AISavedBrief[]>("/ai/briefs", { signal });
+}
+
+export async function saveAIBrief(payload: {
+  brief_type: "STOCK_ANALYSIS" | "PEER_COMPARE" | "MARKET_INTEL" | "STRATEGY_COMPARE" | "PERSONAL_COACH";
+  market: MarketCode;
+  symbol?: string | null;
+  title: string;
+  summary: string;
+  payload?: Record<string, unknown>;
+}): Promise<AISavedBrief> {
+  return apiRequest<AISavedBrief>("/ai/briefs", { method: "POST", body: payload });
+}
+
+export async function deleteAIBrief(briefId: string): Promise<void> {
+  await apiRequest<void>(`/ai/briefs/${encodeURIComponent(briefId)}`, { method: "DELETE" });
+}
+
+export async function exportAIBriefToJournal(briefId: string): Promise<AISavedBrief> {
+  return apiRequest<AISavedBrief>(`/ai/briefs/${encodeURIComponent(briefId)}/export-journal`, {
+    method: "POST",
   });
 }
