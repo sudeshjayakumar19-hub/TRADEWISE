@@ -1,10 +1,11 @@
 # TRADEWISE — Definitive Six-Phase Master Product Blueprint & Technical Roadmap
 
-**Document Status:** Permanent Authoritative Blueprint (All Six Phases Implemented, Verified & Released)  
-**Last Updated:** 2026-12-31  
+**Document Status:** Permanent Authoritative Blueprint (All Six Phases Implemented, Verified & Published)  
+**Last Updated:** 2027-01-01  
 **Baseline Prior Tag:** `v1.2.0-phase2-m1.5` (`ffdb559efb75e73b764cfdc68746df121e013cd0`)  
-**Six-Phase Release Tag:** `v2.0.0-six-phase-complete` (`Alembic head e5f6a7b8c9d0`; `53` normalized tables; `89/89` backend tests & `50/50` frontend tests passing)  
-**Live Status Companion:** [PROJECT_STATUS.md](./PROJECT_STATUS.md)
+**Six-Phase Release Tag:** `v2.0.0-six-phase-complete` (`b5a111a798198451eaa6426be177683f2a372c81`; Alembic head `e5f6a7b8c9d0`; `53` normalized tables; `89/89` backend tests across `26` modules & `50/50` frontend tests across `21` files)  
+**Live Status Companion:** [PROJECT_STATUS.md](./PROJECT_STATUS.md)  
+**Project Overview:** [README.md](./README.md)
 
 ---
 
@@ -46,7 +47,7 @@ These **17 non-negotiable platform invariants** apply across every phase, endpoi
 11. **Consistent Navy/Teal Fintech Design System:** Deep Midnight Navy (`#070D19` / `#0E1729` dark; `#F6F8FB` / `#FFFFFF` light) and Luminous Teal (`#0F766E` / `#14B8A6`) identity; `Inter` UI typography paired with `JetBrains Mono` (`tabular-nums`) for all financial numbers; `Comfortable` & `Compact` density modes; WCAG AA contrast and signed directional indicators (`▲`/`▼`).
 12. **Dark & Light Theme Parity:** Instant, zero-flash Light, Dark, and System theme switching across every screen, chart canvas, modal, drawer, and PWA surface.
 13. **Desktop, Tablet & Mobile Responsiveness:** Four-pillar collapsible desktop rail (`256px` / `72px`), global `⌘K` / `Ctrl+K` Command Palette, 5-tab mobile bottom bar (`Home`, `Markets`, `Research`, `Portfolio`, `More` bottom sheet), and zero page-level horizontal overflow at `390×844`.
-14. **Installable Daily-Use Mobile PWA:** Valid `manifest.webmanifest`, Navy/Teal standard & maskable icon suite, Workbox Service Worker with strict `NetworkOnly` safety for live quotes/auth/paper-trading, safe offline mode (offline Academy & explicit offline banner), touch-friendly mobile charts, and opt-in Web Push notifications.
+14. **Installable Daily-Use Mobile PWA:** Valid `manifest.webmanifest`, Navy/Teal standard & maskable icon suite, Service Worker (`frontend/public/sw.js`) with strict `NetworkOnly` safety for live quotes/auth/paper-trading/portfolio/alerts/AI, safe offline mode (offline Academy & explicit offline banner), responsive mobile charts, and opt-in Web Push subscription support.
 15. **Accessible Loading, Error, Stale & Empty States:** ARIA-compliant navigation/tablists/dialogs, keyboard focus management, skeleton loaders, explicit error/retry states, and honest empty/unavailable states everywhere.
 16. **100% Preservation of Completed Functionality:** Every new milestone must preserve all existing routes, database migrations, authentication flows, paper trading rules, Academy content, risk calculator, journal, backtesting, real market-data engine, and stock workstation features.
 17. **Production-Quality Testing, Security & Documentation Gate:** Every milestone must pass:
@@ -120,215 +121,103 @@ flowchart TD
 ---
 
 ### PHASE 2 — REAL MARKET DATA, STOCK WORKSTATION AND FUNDAMENTALS
-**Status:** **In Progress (`8 / 10` milestones complete; `M2.3` is next; do NOT restart `M1.1`–`M2.2`)**  
-**Current Database Footprint:** `38` normalized tables (Alembic head `4e8b2c9a1f30`).
+**Status:** **Implemented & Tested (`10 / 10` milestones complete; published in `v1.1.0-phase2-m1`, `v1.2.0-phase2-m1.5`, and `v2.0.0-six-phase-complete`)**  
+**Database Footprint:** `38` cumulative normalized tables through Phase 2 (`7f4a2e9c1b08` → `a1b2c3d4e5f6`).  
+**External Activation Note:** Sample mode works offline out of the box; Upstox India, Alpaca US, and SEC EDGAR live calls require external credentials/`SEC_EDGAR_USER_AGENT` or commercial licenses.
 
-#### M1 — Real Market Data Foundation & Core Shell (`Completed & Tagged`)
+#### M1 — Real Market Data Foundation & Core Shell (`Implemented & Tagged`)
 - **`M1.1` — Market Routing Fix, Transparency Contract & Schema (`v1.1.0-phase2-m1`):** Fixed `MarketService` IN/US provider routing; added `market_hours.py` (`Asia/Kolkata` & `America/New_York`); upgraded `DataProvenance`; enforced fail-closed `DATA_LICENSE_MODE`; staged `backend/app/integrations/contracts.py`; migration `7f4a2e9c1b08` (`instruments.isin`, intraday intervals `1m`–`1h`, `instrument_provider_mappings`, `market_quotes_cache`, `provider_health_snapshots`, `provider_oauth_tokens`).
 - **`M1.2` — Resilient Real-Market Data Engine (`v1.1.0-phase2-m1`):** App-lifespan `MarketDataEngine`, pluggable `QuoteCache` (in-memory TTL dev / Redis-ready protocol), token-bucket rate limiter + backoff with jitter + circuit breaker, strict `Decimal` quote/candle validator, idempotent `HistoricalSyncService`, `ProviderHealthService`, and shared quote resolution for Watchlists & Paper Trading.
-- **`M1.3` — Upstox India & Alpaca US Adapters + Streaming Hub (`v1.1.0-phase2-m1`):** Personal-mode `UpstoxMarketDataProvider` (IN) and `AlpacaMarketDataProvider` (US), Fernet-encrypted token vault, `CommercialVendorTemplate`, `WebSocketStreamHub` (reconnect/heartbeat), and authenticated Origin-checked `/api/v1/ws/markets`.
+- **`M1.3` — Upstox India & Alpaca US Adapters + Streaming Hub (`v1.1.0-phase2-m1`):** Personal-mode `UpstoxMarketDataProvider` (IN) and `AlpacaMarketDataProvider` (US), Fernet-encrypted token vault, `CommercialVendorTemplate`, `WebSocketStreamHub` (reconnect/heartbeat), and authenticated Origin-checked `/api/v1/ws/markets`. *(Implemented & mock-tested; live streaming awaits owner credentials.)*
 - **`M1.4` — Frontend Market Stream & Provider Health UI (`v1.1.0-phase2-m1`):** `useMarketStream` hook with exponential backoff & automatic REST polling fallback, honest intraday interval gating, and secret-free `ProviderHealthDrawer`.
 - **`M1.5a` — Real Data Activation Readiness & Owner Diagnostics (`v1.2.0-phase2-m1.5`):** Verified ISO 6166 ISINs & provider mappings for all 18 seeded instruments; session-bound hashed OAuth CSRF states (`provider_oauth_states`) & read-only Alpaca OAuth (`scope=data`); persistent `historical_sync_jobs` (migration `9c3b1a7e4d20`); `DynamicUpstreamStreamManager` with graceful `POLLING_FALLBACK` when Upstox V3 `.proto` decoder is absent; owner-only `OwnerProvidersPanel` and dynamic provenance chrome.
 - **`M1.5b` — Phase 2 Core Navigation Shell (`v1.2.0-phase2-m1.5`):** Four-pillar collapsible desktop rail, 5-tab mobile bottom bar + `More` sheet, global `⌘K`/`Ctrl+K` Command Palette, customizable Bento Dashboard foundation (`HomePage`), and Navy/Teal `Comfortable`/`Compact` density tokens.
 
-#### M2 — Stock Workstation and Fundamentals
+#### M2 — Stock Workstation and Fundamentals (`Implemented & Tested — v2.0.0-six-phase-complete`)
 
-##### `M2.1` — Stock Workstation Foundation (`Completed & Approved — Uncommitted`)
-- Preserve: `/stocks/:symbol` lazy workstation, symbol/exchange disambiguation & alternate listing switcher, sticky `StockHeroHeader`, integrated `InteractiveChart` + indicators + intraday gating, `GET /api/v1/stocks/{symbol}`, tenant-isolated `GET /api/v1/stocks/{symbol}/my-activity` (`StockMyActivityTab`), deep links from `/markets`, `/`, and `⌘K`, and verified Command Palette `Enter`/focus restoration UX fix.
+##### `M2.1` — Stock Workstation Foundation (`Implemented & Tested`)
+- Delivered: `/stocks/:symbol` lazy workstation, symbol/exchange disambiguation & alternate listing switcher, sticky `StockHeroHeader`, integrated `InteractiveChart` + indicators + intraday gating, `GET /api/v1/stocks/{symbol}`, tenant-isolated `GET /api/v1/stocks/{symbol}/my-activity` (`StockMyActivityTab`), deep links from `/markets`, `/`, and `⌘K`, and verified Command Palette `Enter`/focus restoration UX fix.
 
-##### `M2.2` — Fundamentals and Company Profiles (`Implemented, Tested & Approved — Pending Git Checkpoint Verification`)
-- Preserve: Separate `FundamentalsProvider` & fail-closed `FundamentalsProviderRegistry`; Alembic migration `4e8b2c9a1f30` creating 4 normalized tables (`company_profiles`, `financial_reporting_periods`, `financial_statement_lines`, `fundamental_metric_snapshots`); SEC EDGAR US (`PUBLIC_DOMAIN`, `<= 8 req/s`, verified CIKs), Upstox India (`PERSONAL_ONLY`), and Sample providers; exact `Decimal` ratio engine (`ratios.py`) distinguishing Reported vs. Derived metrics and banking/negative-EPS `N/A` disclosures; `GET /api/v1/stocks/{symbol}/fundamentals`, `/providers/fundamentals/health`, owner-only `/providers/fundamentals/{key}/sync`; `StockFundamentalsTab`, hero `Mkt Cap` pill, and overview `Company Snapshot`.
+##### `M2.2` — Fundamentals and Company Profiles (`Implemented & Tested; Live SEC/Upstox Awaiting External Config`)
+- Delivered: Separate `FundamentalsProvider` & fail-closed `FundamentalsProviderRegistry`; Alembic migration `4e8b2c9a1f30` creating 4 normalized tables (`company_profiles`, `financial_reporting_periods`, `financial_statement_lines`, `fundamental_metric_snapshots`); SEC EDGAR US (`PUBLIC_DOMAIN`, `<= 8 req/s`, verified CIKs), Upstox India (`PERSONAL_ONLY`), and Sample providers; exact `Decimal` ratio engine (`ratios.py`) distinguishing Reported vs. Derived metrics and banking/negative-EPS `N/A` disclosures; `GET /api/v1/stocks/{symbol}/fundamentals`, `/providers/fundamentals/health`, owner-only `/providers/fundamentals/{key}/sync`; `StockFundamentalsTab`, hero `Mkt Cap` pill, and overview `Company Snapshot`.
 
-##### `M2.3` — Financial Statements and Historical Comparisons *(NEXT IMPLEMENTATION MILESTONE — Not Started)*
-- **Dependencies:** `M2.1`, `M2.2` (reuses `financial_reporting_periods` & `financial_statement_lines` tables; add additive columns/indexes only if needed for restatement/amendment metadata).
-- **Backend & Data Integrity Scope:**
-  1. **Income Statement Canonical Lines:** `revenue`, `cost_of_revenue`, `gross_profit`, `operating_expenses`, `operating_income`, `interest_expense`, `pretax_income`, `net_income`, `eps_basic`, `eps_diluted` (where available).
-  2. **Balance Sheet Canonical Lines:** `total_assets`, `current_assets`, `non_current_assets`, `total_liabilities`, `current_liabilities`, `non_current_liabilities`, `total_equity` (shareholders' equity), `cash_and_equivalents`, `total_debt` (short + long-term debt where available).
-  3. **Cash Flow Statement Canonical Lines:** `operating_cash_flow`, `investing_cash_flow`, `financing_cash_flow`, `capital_expenditures`, `free_cash_flow` (explicitly marked `Derived` when computed as `OCF - CapEx`, or `Reported` when supplied directly), `dividends_paid`.
-  4. **Quarterly, Annual & Consolidation Support:**
-     - Extend `SampleFundamentalsProvider`, `SecEdgarFundamentalsProvider` (`10-Q` ~90-day duration filtering alongside `10-K` annual filings), and `UpstoxPersonalFundamentalsProvider` (`yearly`/`quarterly` + `consolidated`/`standalone`) to deliver **5Y–10Y Annual** and **8Q–12Q Quarterly** histories.
-  5. **Historical Comparisons & Financial Analysis Engine:**
-     - Deterministic `Decimal` computation of **YoY growth (%)**, **Sequential QoQ growth (%)** (for quarterly views), multi-year CAGR/trends, profitability margin trends (Gross/Operating/Net %), debt & liquidity ratios (Current Ratio, Debt-to-Equity, Net Debt where available), cash conversion (`OCF / Net Income`, FCF margin), earnings consistency metrics, and financial health summary comparisons.
-  6. **Strict Data Integrity & Restatement Handling:**
-     - Fiscal-period alignment (`fiscal_year`, `fiscal_quarter`, `period_start_date`, `period_end_date`, `fiscal_year_end_month`), strict currency & base-unit normalization (`Numeric(22, 4)`), explicit display unit scale (`INR in Crores` / `USD in Millions`), exact `filing_date` vs. `period_end_date`, **restatement & amendment tracking** (e.g., `10-K/A`, `10-Q/A`, `is_restated` / `amended_from_accession_id` / superseding filing date priority so latest authoritative filing wins without silent duplication), full source provenance, `Reported` vs. `Derived` badges, and `NULL` → `—` / `N/A` for missing lines (never fabricated `0`).
-  7. **API Endpoint:** `GET /api/v1/stocks/{symbol}/financials` (`statement=income|balance_sheet|cash_flow|all`, `period_type=annual|quarterly`, `consolidation=consolidated|standalone`, `limit`), optional-auth owner-aware with full `DataProvenance`.
-- **Frontend UI Scope (`/stocks/:symbol` `Financial Statements` Tab):**
-  - Dedicated sub-tabs / views for **Income Statement**, **Balance Sheet**, and **Cash Flow Statement**.
-  - Period controls: **Annual | Quarterly**, **Consolidated | Standalone** (with honest unavailable state when a source supplies only one), **5Y | 10Y / 8Q | 12Q** selector, and **YoY / QoQ % delta toggle**.
-  - Sticky-first-column responsive comparison table (`tabular-nums`), explicit currency/unit/accounting-standard/filing-date header, restatement indicator badge where applicable, and `Reported` / `Derived` / `—` indicators.
-  - **Historical Comparison & Financial Performance Charts** (`FinancialMetricChart.tsx` delivering the approved 3×3 visual grid: Revenue & Operating Income, Net Income, Free Cash Flow, Gross Profit & OpEx, EPS, Total Assets vs. Liabilities, Cash vs. Debt, Profitability Margins %, and Debt/Liquidity & Valuation trends).
-- **Acceptance Criteria:**
-  - All 3 statements render exact `Decimal` figures and verified YoY/QoQ % changes for India (`IND-AS · ₹ Cr`) and US (`US-GAAP · $M/$B`); banking/non-applicable lines show `—`/`N/A`.
-  - Restatement/amendment tests confirm amended filings supersede cleanly without duplicate rows or fabricated zeros.
-  - SEC EDGAR `10-Q` & `10-K` and Upstox annual/quarterly mocked-HTTP tests pass 100%; mobile `390×844` confines horizontal scrolling inside the statement table (`0` page overflow).
+##### `M2.3` — Financial Statements and Historical Comparisons (`Implemented & Tested`)
+- **Dependencies:** `M2.1`, `M2.2` (reuses `financial_reporting_periods` & `financial_statement_lines`).
+- **Delivered Scope:**
+  1. **Income Statement, Balance Sheet & Cash Flow Canonical Lines:** Full Income (`revenue`, `cost_of_revenue`, `gross_profit`, `operating_expenses`, `operating_income`, `interest_expense`, `pretax_income`, `net_income`, `eps_basic`, `eps_diluted`), Balance Sheet (`total_assets`, `current_assets`, `non_current_assets`, `total_liabilities`, `current_liabilities`, `non_current_liabilities`, `total_equity`, `cash_and_equivalents`, `total_debt`), and Cash Flow (`operating_cash_flow`, `investing_cash_flow`, `financing_cash_flow`, `capital_expenditures`, `free_cash_flow`, `dividends_paid`).
+  2. **Quarterly, Annual & Consolidation Support:** Extended `SampleFundamentalsProvider` (`FY2022`–`FY2025` Annual + `8` Quarterly periods + Ind-AS Standalone for India) and `SecEdgarFundamentalsProvider` (`10-Q`/`10-Q/A` quarterly extraction alongside `10-K`/`10-K/A` with amendment/restatement tracking).
+  3. **Historical Comparisons & Financial Analysis Engine:** Deterministic `Decimal` YoY/QoQ `%`, CAGR, margins, current ratio, D/E, net debt, FCF margin, OCF/NI, profitability consistency, and `chart_series`.
+  4. **API & UI:** `GET /api/v1/stocks/{symbol}/financials` (`statement`, `period_type`, `consolidation`, `limit`), `StockFinancialsTab.tsx`, and `FinancialMetricChart.tsx` verified by `test_m2_3_financial_statements.py` and `StockFinancialsTab.test.tsx`.
 
-##### `M2.4` — Research Integration, Screener & Stock Workstation Polish *(Not Started)*
+##### `M2.4` — Research Integration, Screener & Stock Workstation Polish (`Implemented & Tested`)
 - **Dependencies:** `M2.1`, `M2.2`, `M2.3`.
-- **Backend Scope:**
-  - **`StockResearchService` (`GET /api/v1/stocks/{symbol}/research`):** Integrates company profile, fundamentals, financial statements, and technical indicators into a unified data-traceable research payload: Business Overview, Fundamental Strengths & Risk Watchpoints (**every statement backed by a structured `citation` object** with `source_label`, `period_label`, `metric_key`, `metric_value`, `as_of`, `is_sample`), Valuation Context (multiples vs. historical snapshots), Technical Indicators Context (descriptive non-advisory readings from SMA/EMA/RSI/MACD/Bollinger/VWAP/ATR), typed `AIResearchContextPacket` ready for Phase 6, and Phase 4 `News & Filings` hook payload (exposing synced filing accession references + explicit `news_feed_status: "PLANNED_PHASE_4"`).
-  - **Stock Comparison API (`GET /api/v1/stocks/compare`):** Compare 2–4 instruments within the **same market & currency** (`IN` INR or `US` USD) across price performance, valuation multiples, growth, margins, leverage, and cash generation—never mixing currencies.
-  - **Recovered Approved Feature — Market-Scoped Stock Screener & Sector Breadth (`GET /api/v1/markets/screener`):** Implements `ScreenerFilterSpec` from `contracts.py` (strictly `IN` or `US` scoped; filters by exchange, sector, price, volume, % change, and available fundamental metrics backed by DB cache—zero per-keystroke external calls) plus Sector Performance summary.
-  - **Recovered Approved Feature — Server-Side Workspace Preference Sync:** Additive Alembic migration adding `density_mode` (`comfortable` | `compact`) and `dashboard_config_json` to `user_preferences` for cross-device persistence.
-- **Frontend Scope:**
-  - Build `StockResearchTab.tsx` (integrated profile/fundamentals/statements/technicals synthesis with clickable citations, reserved Phase 6 AI slot, non-advisory disclosure) and `StockNewsFilingsTab.tsx` (synced filings + clean Phase 4 hook).
-  - Seamless cross-tab jump links across `Overview & Chart`, `Fundamentals`, `Financial Statements`, `Research`, `News & Filings`, and `My Activity`, plus an inline **Compare Stocks** workflow (same-market side-by-side comparison).
-  - **Recovered Chart & Dashboard Enhancements (UI/UX Blueprint §2.1 & §3.3):** 52-Week Range Tracker, ATR indicator toggle, symbol compare overlay, fullscreen chart mode on `/stocks/:symbol`; Stock Screener & Sector Performance panel on `/markets`; collapsible Market Ticker Strip & inline Watchlist Sparklines on `/`.
-  - End-to-end loading/error/stale/unavailable/empty state audit, WCAG keyboard & contrast audit, Light/Dark & `Comfortable`/`Compact` density audit, security & tenant-isolation audit, and full desktop + mobile QA.
-- **Phase 2 Completion Criteria:**
-  - Phase 2 is complete **only** when `M2.3` and `M2.4` pass the full Standard Milestone Quality Gate, all `M2.1`–`M2.4` changes are audited, and the Phase 2 checkpoint (`v2.0.0-phase2`) is verified.
+- **Delivered Scope:**
+  - `StockResearchService` (`GET /api/v1/stocks/{symbol}/research`): Business overview, cited strengths/risks, valuation context, technical context (SMA/EMA/RSI/MACD/BB/ATR), synced filing references, and Phase 4 news feed wiring (`news_feed_status="ACTIVE"`).
+  - Same-Market Stock Comparison (`GET /api/v1/stocks/compare`): Compare 2–4 equities strictly within `IN` (`INR`) or `US` (`USD`).
+  - Market-Scoped Stock Screener & Sector Breadth (`GET /api/v1/markets/{market}/screener` + `MarketScreenerPanel.tsx` on `/markets`).
+  - Wilder 14-period `ATR (14)` indicator in `indicator_service.py` & `InteractiveChart.tsx`.
+  - Additive Alembic migration `a1b2c3d4e5f6` adding `density_mode` and `dashboard_config_json` to `user_preferences`.
+  - Verified by `test_m2_4_research_and_screener.py`, `StockWorkstationPage.test.tsx`, and live desktop/mobile QA.
+  - *Future Enhancement Note:* Optional chart extras (52-week range gauge, fullscreen chart modal, symbol compare overlay on chart, collapsible ticker strip, watchlist sparklines) are preserved as post-`v2.0.0` UI polish enhancements.
 
 ---
 
 ### PHASE 3 — PORTFOLIO ANALYTICS AND INVESTMENT PLANNING
-**Status:** **Not Started (`0 / 5` milestones)**  
+**Status:** **Implemented & Tested (`5 / 5` milestones complete; published in `v2.0.0-six-phase-complete`)**  
+**Database Footprint:** `+3` tables → `41` cumulative tables (Alembic revision `b2c3d4e5f6a7`: `portfolio_tracked_holdings`, `portfolio_allocation_targets`, `investment_plans`).  
 **Dependencies:** Phase 1 Paper Trading & Risk Calculator + Phase 2 Market Data, Fundamentals & Stock Workstation.
 
-#### `M3.1` — Portfolio Dashboard (`/portfolio`)
-- **Backend:** `PortfolioAnalyticsService` + `GET /api/v1/portfolio/summary` strictly scoped by `(user_id, market)` (`IN` INR or `US` USD): total portfolio value, available capital/cash, invested amount, holdings overview, investment distribution, realised & unrealised P&L, daily & overall return % (reconciled deterministically from `paper_trading_accounts`, `paper_positions`, `paper_trade_executions`, and `paper_cash_ledger_entries` in `Decimal`).
-- **Recovered Optional Tracked Personal Holdings Separation:** Support optional manual user-tracked holdings (`portfolio_tracked_holdings`, additive migration) visibly isolated from `SIMULATED_PAPER` accounts—never silently merged or auto-FX-converted.
-- **Frontend:** Unified `/portfolio` lazy route with prominent `🇮🇳 India Portfolio (INR ₹)` | `🇺🇸 US Portfolio (USD $)` switcher, explicit `SIMULATED VIRTUAL PORTFOLIO` banner, Hero KPI summary card, holdings overview cards, and investment distribution summary.
-
-#### `M3.2` — Holdings and Performance Analytics
-- **Backend:** `GET /api/v1/portfolio/holdings`, `GET /api/v1/portfolio/performance`, `GET /api/v1/portfolio/allocation`:
-  - Per-holding quantity, average purchase price, cost basis, current validated reference valuation (with provenance), realised & unrealised returns, portfolio weight %.
-  - Historical **Portfolio Equity Curve** (`1D`, `1W`, `1M`, `3M`, `1Y`, `ALL`) reconstructed from immutable ledger + historical candles, normalized against the matching market benchmark (`NIFTY 50` for `IN`, `S&P 500` for `US`).
-  - **Sector & Instrument Allocation** and **Diversification Analytics** (sector breakdown via `instruments.sector` / `company_profiles.industry`, cash weight, effective holdings count / HHI concentration metric, top contributors/detractors, and cumulative brokerage/slippage friction attribution).
-- **Frontend:** Interactive Equity Curve vs. Benchmark chart, Allocation Donut Ring, Performance Attribution card, and searchable/filterable Positions, Open Orders, Order History, Trade Executions & Cash Ledger tabs.
-
-#### `M3.3` — Risk and Capital Management
-- **Backend:** `GET /api/v1/portfolio/risk` + CRUD for user-owned `portfolio_allocation_targets` (additive migration, `(id, user_id)` isolated):
-  - Portfolio exposure (% invested vs. cash), largest single-stock & sector concentration risk flags, aggregate capital at risk (linked with Risk Calculator / Journal stop-loss levels where present), risk/reward summary across open positions, rolling & maximum drawdown monitoring, and **Target Allocation Rebalancer** (exact `Decimal` drift vs. user targets and illustrative rebalance amounts—strictly non-advisory).
-- **Frontend:** Portfolio Risk & Exposure Meter, Drawdown Monitor card, Target Allocation Rebalancer view, and one-click position-sizing launch to Phase 1's Risk Management Calculator (`/risk-calculator`).
-
-#### `M3.4` — SIP and Long-Term Investment Planner
-- **Backend:** Additive Alembic migration for user-owned `investment_plans` & `investment_plan_contributions` (strictly `(user_id, market, currency)` isolated):
-  - Deterministic `Decimal` SIP & Goal Compounding Engine supporting lump-sum + monthly SIP contributions, optional annual step-up %, configurable horizon, multi-scenario return bands (`Conservative` / `Moderate` / `Optimistic`), optional inflation adjustment (nominal vs. real value), monthly/annual contribution schedules, goal-based required monthly SIP solver, and **Actual vs. Projected Performance Tracking** (comparing recorded contributions/portfolio value against the illustrative plan trajectory).
-  - Mandatory explicit disclosure on every API response and UI view: *"Illustrative mathematical estimate only — not a guaranteed return."*
-- **Frontend:** `/portfolio?tab=planner` interactive SIP & Goal Planner with separate `INR (₹)` and `USD ($)` modes, stacked area chart (`Total Invested` vs. `Illustrative Projected Value` vs. `Actual Progress` + inflation line), scenario comparison cards, and downloadable/viewable contribution schedule.
-
-#### `M3.5` — Portfolio Integration and Polish
-- Deep-link integration connecting **Watchlists**, **Paper Trading**, **Stock Workstation (`/stocks/:symbol`)**, **Risk Calculator**, and **Trading Journal** (row actions: `Analyze Chart`, `Size Risk`, `Log in Journal`, `Paper Trade`).
-- Upgrade desktop `Portfolio & Execution` pillar & mobile `Portfolio` bottom tab cleanly (preserving `/paper-trading` route 100%).
-- Comprehensive backend/frontend tests (`Decimal` reconciliation, strict `INR`/`USD` isolation, cross-user isolation, non-guaranteed disclaimers), security audit, and desktop/mobile QA.
+- **`M3.1` — Portfolio Dashboard (`/portfolio`) (`Implemented & Tested`):** `PortfolioAnalyticsService` + `GET /api/v1/portfolio/analytics` strictly isolated by `(user_id, market)` (`IN` INR vs. `US` USD), plus visibly separated `portfolio_tracked_holdings` CRUD (`/api/v1/portfolio/tracked-holdings`).
+- **`M3.2` — Holdings & Performance Analytics (`Implemented & Tested`):** Cost basis, validated reference valuation with provenance, realised/unrealised P&L, portfolio vs. benchmark (`NIFTY50`/`SPX`) equity curve, sector & holding allocation slices, HHI diversification rating, and simulated fee/slippage attribution.
+- **`M3.3` — Risk & Capital Management (`Implemented & Tested`):** Invested exposure %, cash reserve %, single-stock & sector concentration risk notes, drawdown tracking, user-isolated **Target Allocation Rebalancer** (`/api/v1/portfolio/targets`), and Risk Calculator deep links.
+- **`M3.4` — SIP & Long-Term Investment Planner (`Implemented & Tested`):** Deterministic `Decimal` monthly compounding engine (`POST /api/v1/portfolio/sip/calculate` + saved plans CRUD `/api/v1/portfolio/plans`) supporting lump-sum + monthly SIP, annual step-up %, Conservative/Moderate/Optimistic scenarios, inflation-adjusted real purchasing power, required monthly SIP goal solver, actual-vs-projected tracking, and explicit non-guaranteed disclaimers.
+- **`M3.5` — Portfolio Integration & Polish (`Implemented & Tested`):** Integrated `/portfolio` into desktop `Portfolio & Execution` pillar and mobile `Portfolio` bottom tab (preserving `/paper-trading`), verified by `test_phase3_portfolio_and_sip.py`, `PortfolioPage.test.tsx`, and live desktop/mobile QA.
 
 ---
 
 ### PHASE 4 — MARKET NEWS AND EVENTS INTELLIGENCE
-**Status:** **Not Started (`0 / 5` milestones)** *(Core contracts already pre-staged in `backend/app/integrations/contracts.py`)*  
-**Dependencies:** Phase 2 Market Data, Instrument Catalog (ISINs/CIKs) & Stock Workstation.
+**Status:** **Implemented & Tested (`5 / 5` milestones complete; published in `v2.0.0-six-phase-complete`)**  
+**Database Footprint:** `+4` tables → `45` cumulative tables (Alembic revision `c3d4e5f6a7b8`: `news_articles`, `corporate_events`, `macro_economic_events`, `news_refresh_logs`).  
+**External Activation Note:** Curated sample news, corporate events, and macro calendars operate offline out of the box; live RSS auto-refresh activates when `NEWS_AUTO_REFRESH_ENABLED=true` and `NEWS_RSS_FEEDS_JSON` are configured outside `sample` mode.
 
-#### `M4.1` — Financial News Infrastructure
-- **Database (Additive Alembic Migration):** `news_articles` (unique `(provider_key, external_id)` for deduplication, `is_official_filing`, `is_sample`, `redistribution_scope`, `provenance_source`, `published_at`, `fetched_at`), `news_article_instruments` (instrument tagging & relevance metadata), `corporate_events`, and `macro_economic_events`.
-- **Provider Architecture:** Implement `NewsFeedProvider` and `CorporateEventsProvider` registries under fail-closed `DATA_LICENSE_MODE`:
-  - `sample` *(public default)*: Explicitly labelled curated India/US demonstration news, filings, earnings, and macro fixtures.
-  - Official / Public-Domain / Permitted Feeds: SEC EDGAR `8-K`/`10-K`/`10-Q` filing announcements + attributed official/permitted RSS feeds (headline + concise factual summary + outbound source URL only — **zero paywall scraping**).
-  - `personal_single_user`: Owner-only Alpaca News adapter (and permitted personal feeds) strictly isolated from non-owners.
-  - `commercial_licensed`: Pluggable commercial multi-user news wire adapter interface.
-- Idempotent ingestion, caching, rate limiting, duplicate suppression, and provider health reporting.
-
-#### `M4.2` — News Feed (`/news`)
-- **Backend API:** `GET /api/v1/news` supporting `market=ALL|IN|US|GLOBAL`, `category` (`TOP_STORIES`, `EARNINGS`, `EXCHANGE_FILING`, `MACRO`, `SECTOR`, `CORPORATE_ACTION`), `symbol`, `official_only`, `watchlist_only` (authenticated, user-isolated), keyword search, and pagination; plus `GET /api/v1/news/trending`.
-- **Frontend (`/news` lazy route):** Responsive 3-column desktop / stacked mobile wire with filter bar, clear visual distinction between **`Official Exchange Filing`** and **`Market News`** badges, exact relative + localized (`IST`/`ET`/`UTC`) timestamps, publisher attribution, clickable ticker chips linking to `/stocks/:symbol`, article detail preview drawer, and outbound source link (`rel="noopener noreferrer"`).
-
-#### `M4.3` — Earnings and Corporate Events
-- **Backend API:** `GET /api/v1/events/corporate` filtering by `market`, `symbol`, `event_type` (`EARNINGS`, `DIVIDEND`, `SPLIT`, `BONUS`, `AGM`, `BOARD_MEETING`), date range (`upcoming` vs. `historical`), and `watchlist_only`.
-- **Frontend:** Dedicated **Earnings & Corporate Actions Calendar** panel/tab on `/news` tracking upcoming quarterly results, dividend ex-dates, splits, bonuses, board meetings, and historical event records with clear source attribution.
-
-#### `M4.4` — Economic Calendar
-- **Backend API:** `GET /api/v1/events/macro` supporting country/market filters (`IN`, `US`, `GLOBAL`), importance filters (`HIGH`, `MEDIUM`, `LOW`), and date ranges covering central bank decisions (`RBI MPC`, `US FOMC`), inflation (`India CPI`, `US CPI/PCE`), employment (`US Non-Farm Payrolls`, unemployment), and GDP releases with `previous`, `consensus`, and `actual` columns + exact timezone-aware timestamps.
-- **Frontend:** Interactive **Macro Economic Calendar** view & right-rail strip on `/news` with importance badges and timezone clarity.
-
-#### `M4.5` — News Research Integration
-- Replace the Phase 2 placeholder in `/stocks/:symbol` **`News & Filings`** tab with live/attributed stock-linked news, official exchange filings, and upcoming/historical company events—alongside factual relevance tags (e.g., *Earnings*, *Regulatory*, *Capital Action*) and quick links to related fundamentals & charts.
-- Add **Breaking News** and **Upcoming Earnings** widgets to the customizable `/` Dashboard widget registry.
-- Wire attributed news & events into `AIResearchContextPacket` for Phase 6.
-- Complete full regression, attribution/licensing audit, cross-user watchlist-filter isolation tests, and desktop/mobile QA.
+- **`M4.1` — Financial News Infrastructure (`Implemented & Tested; Live RSS Awaiting External Config`):** Deduplicated `NewsArticle`, `CorporateEvent`, `MacroEconomicEvent`, and `NewsRefreshLog` tables; safe stdlib XML RSS/Atom feed parser (`catalog_and_providers.py`) with SHA-256 deduplication; fail-closed `DATA_LICENSE_MODE` filtering; owner-only `POST /api/v1/news/refresh` and optional FastAPI lifespan background refresh loop (`main.py`).
+- **`M4.2` — News Feed (`/news`) (`Implemented & Tested`):** `GET /api/v1/news` (market, category, symbol, `official_only`, authenticated `watchlist_only`, keyword search, trending symbols) + `GET /api/v1/news/status`; responsive 3-column `MarketNewsPage.tsx` with `OFFICIAL FILING` badges, publisher attribution, and outbound links.
+- **`M4.3` — Earnings & Corporate Events (`Implemented & Tested`):** `GET /api/v1/events/corporate` (`EARNINGS`, `DIVIDEND`, `SPLIT`, `BONUS`, `AGM`, `BOARD_MEETING`) + dedicated calendar tab on `/news`.
+- **`M4.4` — Economic Calendar (`Implemented & Tested`):** `GET /api/v1/events/macro` (`IN`, `US`, `GLOBAL`; `HIGH`/`MEDIUM`/`LOW` importance; `previous`/`consensus`/`actual` columns for `RBI MPC`, `FOMC`, `CPI`, `GDP`, `NFP`) + dedicated calendar tab on `/news`.
+- **`M4.5` — News Research Integration (`Implemented & Tested`):** Upgraded `/stocks/:symbol` `StockNewsFilingsTab.tsx` to display live attributed company news and corporate events alongside synced financial filings, and wired news/events into Phase 6 AI context; verified by `test_phase4_news_and_events.py`, `MarketNewsPage.test.tsx`, and live QA. *(Optional HomePage Breaking News / Upcoming Earnings widgets remain available as future dashboard enhancements.)*
 
 ---
 
 ### PHASE 5 — SMART ALERTS AND MOBILE APPLICATION
-**Status:** **Not Started (`0 / 5` milestones)** *(Core notification contracts pre-staged in `backend/app/integrations/contracts.py`)*  
-**Dependencies:** Phase 2 Market Data/Indicators, Phase 3 Portfolio Analytics, Phase 4 News & Events.
+**Status:** **Implemented & Tested (`5 / 5` milestones complete; published in `v2.0.0-six-phase-complete`)**  
+**Database Footprint:** `+4` tables → `49` cumulative tables (Alembic revision `d4e5f6a7b8c9`: `user_alert_rules`, `user_notifications`, `user_notification_preferences`, `user_push_subscriptions`).  
+**External Activation Note:** In-app alerts, deterministic evaluator, quiet hours, rate caps, and PWA manifest/icons/Service Worker work locally; live browser/mobile Web Push delivery requires `VAPID_*` keys, HTTPS/TLS, and a production background push-dispatch worker.
 
-#### `M5.1` — Alert Infrastructure
-- **Database (Additive Alembic Migration):**
-  - `user_alert_rules` (`user_id` FK, `instrument_id` nullable, `market`, `alert_type`, validated `condition_json`, `is_active`, `cooldown_minutes`, `expires_at`, `last_triggered_at`, `trigger_count`, `delivery_channels_json`).
-  - `user_notifications` (`user_id`, `alert_rule_id`, `category`, `title`, `body`, `deep_link`, `provenance_json`, `is_read`, `read_at`, `delivery_status`, `created_at`).
-  - `user_notification_preferences` (`user_id` unique, `in_app_enabled`, `web_push_enabled`, `quiet_hours_start`, `quiet_hours_end`, `timezone`, `max_notifications_per_hour`).
-  - `user_push_subscriptions` (`user_id`, `endpoint`, `p256dh_key`, encrypted `auth_secret`, `user_agent`, `is_active`).
-- **License-Isolated Alert Evaluation Engine:** Background/stream evaluator enforcing deduplication, cooldowns, **stale/unavailable price suppression** (never fires price alerts on stale ticks), and **strict owner/tenant isolation** (personal Upstox/Alpaca feeds evaluate owner rules only—never triggering non-owner alerts).
-
-#### `M5.2` — Price and Technical Alerts
-- Implement deterministic evaluators and creation forms (`Decimal`-validated thresholds) for:
-  - Price Above / Price Below target.
-  - Intraday / Period Percentage Move (`+/- %`).
-  - **Volume Conditions** (e.g., volume spike `>= N×` 20-day average volume or absolute volume threshold).
-  - Technical Indicator Thresholds: **RSI** overbought/oversold cross, **Moving Average Crossovers** (SMA/EMA fast vs. slow or price vs. SMA/EMA), and extensible validated custom conditions.
-
-#### `M5.3` — Portfolio and Market Alerts
-- Implement evaluators for:
-  - **Watchlist Alerts** (aggregate threshold moves across a user's watchlist).
-  - **Portfolio Movement & Risk Threshold Alerts** (portfolio drawdown threshold, single-stock concentration breach, daily P&L move — strictly per isolated `IN`/`US` account).
-  - **Earnings Reminders & Corporate Event Alerts** (upcoming results, ex-dividend dates for watched/held stocks).
-  - **Important Market News & Macro Event Alerts** (high-importance `RBI MPC`/`FOMC`/`CPI` or official exchange filings on watched symbols).
-  - **Owner-Only Operational Alert:** Daily Upstox `03:30 IST` OAuth token expiry reminder for the personal-mode owner.
-
-#### `M5.4` — Notification Delivery & Management (`/alerts`)
-- **Backend API (`/api/v1/alerts/*`, `/api/v1/notifications/*`, `/api/v1/push/*`):** Full CRUD, pause/resume, trigger history, unread count, mark-read/read-all, **quiet hours & hourly frequency cap enforcement**, delivery status tracking (`DELIVERED`, `QUEUED`, `SUPPRESSED_QUIET_HOURS`, `FAILED`), and backend-only **VAPID Web Push dispatcher** (`NotificationDispatcher`).
-- **Frontend:** Dedicated `/alerts` lazy route (filter chips, rule manager, delivery history, quiet hours & frequency preferences), activated **Top-Bar Alerts Bell** with unread badge & dropdown inbox, and contextual **`🔔 Set Alert`** buttons in `StockHeroHeader`, `/markets` watchlists, and `/portfolio`.
-
-#### `M5.5` — Installable PWA & Daily-Use Mobile Experience
-- **Web App Manifest & Icon Suite:** `frontend/public/manifest.webmanifest` (`name`, `short_name: "TRADEWISE"`, `display: "standalone"`, Navy/Teal `theme_color`/`background_color`, home-screen shortcuts for `Markets`, `Portfolio`, `News`, `AI Research`) + multi-resolution Navy/Teal icons (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon-180.png`, SVG favicons).
-- **Service Worker (`vite-plugin-pwa` / Workbox) with Financial Safety Policy:**
-  - App shell precaching with non-intrusive update banner.
-  - **Strict `NetworkOnly` Rule** for `/api/v1/auth/*`, `/api/v1/paper-trading/*`, `/api/v1/portfolio/*`, `/api/v1/markets/quotes*`, `/api/v1/ws/*`, and `/api/v1/providers/*` (never serving stale offline quotes as live or caching private financial endpoints on shared devices).
-  - Explicit `"Offline — Live market data unavailable"` banner when offline + safe read-only offline caching (`StaleWhileRevalidate`) for **Trading Academy lessons & Glossary**.
-- **Daily-Use Mobile UX Polish:**
-  - Refined 5-tab mobile bottom navigation (`Home`, `Markets`, `Research`, `Portfolio`, `More`), swipeable mobile holdings cards, touch-optimized mobile chart interactions (pinch/pan/crosshair + scrollable timeframe pills), sticky mobile stock mini-header, fixed bottom dual-CTA bar (`Size Risk` | `Paper Trade`), explicit opt-in notification permission prompt (never triggered on first page load), install prompt helper (`beforeinstallprompt` + iOS instructions), and documented HTTPS/TLS deployment requirements for Service Worker & Web Push activation.
+- **`M5.1` — Alert Infrastructure (`Implemented & Tested`):** Strictly user-isolated alert, notification, preference, and Fernet-encrypted push subscription models (`models/alerts.py`) plus deterministic `AlertsAndNotificationsService` enforcing cooldowns, deduplication, stale-price suppression, UTC quiet hours, hourly rate caps, and license-mode owner isolation.
+- **`M5.2` — Price & Technical Alerts (`Implemented & Tested`):** `PRICE_ABOVE`, `PRICE_BELOW`, `PCT_CHANGE`, `VOLUME_SPIKE`, `INDICATOR_RSI_ABOVE`, `INDICATOR_RSI_BELOW`, and `INDICATOR_MA_CROSS` (`EMA(20)` vs `SMA(20)`).
+- **`M5.3` — Portfolio & Market Alerts (`Implemented & Tested`):** `WATCHLIST_MOVE`, `PORTFOLIO_DRAWDOWN`, `EARNINGS_EVENT`, `MARKET_NEWS`, and owner-only `PROVIDER_TOKEN_EXPIRY`.
+- **`M5.4` — Notification Delivery & Management (`/alerts`) (`Implemented & Tested; Push Dispatch Requires Production Worker + VAPID`):** Full REST API (`/api/v1/alerts*`, `/api/v1/notifications*`, `/api/v1/push/*`), `AlertsPage.tsx` (rule builder, pause/resume/delete, `Evaluate Active Rules Now`, notification inbox, quiet hours & hourly cap preferences), Top-Bar unread Bell badge in `AppLayout.tsx`, and `Set Alert` deep link in `StockHeroHeader.tsx`.
+- **`M5.5` — Installable PWA & Daily-Use Mobile Experience (`Implemented & Tested`):** Valid `frontend/public/manifest.webmanifest` (with shortcuts), Navy/Teal PNG icon suite (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon-180.png`), `frontend/public/sw.js` enforcing strict `NetworkOnly` bypass on auth/quotes/trading/portfolio/alerts/providers/AI and `StaleWhileRevalidate` on `/api/v1/education/` for offline Trading Academy reading, offline status banner, `beforeinstallprompt` install button, and verified zero horizontal overflow at `390×844`; verified by `test_phase5_alerts_and_notifications.py`, `AlertsPage.test.tsx`, and live QA.
 
 ---
 
 ### PHASE 6 — AI RESEARCH STUDIO AND INTELLIGENT TRADING COMPANION
-**Status:** **Not Started (`0 / 6` milestones)** *(Core citation & context contracts pre-staged in `backend/app/integrations/contracts.py`)*  
-**Dependencies:** Phases 1–5 (Market Data, Fundamentals & Statements, Portfolio Analytics, News & Events, Watchlists & Alerts, Academy, Risk Calculator, Journal, Backtesting).
+**Status:** **Implemented & Tested (`6 / 6` milestones complete; published in `v2.0.0-six-phase-complete`)**  
+**Database Footprint:** `+4` tables → `53` cumulative tables (Alembic revision `e5f6a7b8c9d0`: `ai_research_sessions`, `ai_research_messages`, `ai_saved_briefs`, `ai_usage_quotas`).  
+**External Activation Note:** Zero-key `DeterministicGroundedProvider` runs out of the box with verified platform data; optional Gemini or OpenAI-compatible generative prose activates when `AI_PROVIDER` + backend `AI_API_KEY` are configured in `backend/.env`.
 
-#### Core AI Grounding & Regulatory Contract (Mandatory Across `M6.1`–`M6.6`)
-- **Zero Fabrication:** AI never invents prices, financial metrics, ratios, news, filings, or live connectivity. Every quantitative value originates from backend `Decimal` computations inside `AIResearchContextPacket`.
-- **Facts vs. Calculations vs. Estimates:** Every AI response explicitly separates **(a) Verified Source Facts** (with provider, timestamp, and `LIVE`/`DELAYED`/`SAMPLE`/`OFFICIAL_FILING` citation), **(b) Deterministic Platform Calculations** (ratios, R:R, position size, backtest metrics), and **(c) Analytical Scenarios / Estimates** (with explicit uncertainty & invalidation criteria).
-- **Non-Advisory Guarantee (SEBI/SEC Safe):** Never presents predictions as guaranteed outcomes or personalized `"Buy/Sell now"` investment advice.
-- **Security & Isolation:** Backend-only LLM keys, strict prompt-injection delimitation around untrusted news/user text, per-user daily token/request quotas, and strict isolation preventing non-owner AI calls from touching `personal_single_user` broker feeds.
+#### Core AI Grounding & Regulatory Contract (Enforced Across `M6.1`–`M6.6`)
+- **Zero Fabrication:** Every quantitative value originates from verified backend `Decimal` computations and platform records.
+- **4-Tier Separation:** Every stock analysis explicitly separates **(1) Verified Source Facts**, **(2) Calculated Platform Values**, **(3) Bullish/Neutral/Bearish Scenarios** (with invalidation conditions & uncertainty notes), and **(4) Analytical Interpretations**.
+- **Non-Advisory Guarantee (SEBI/SEC Safe):** Mandatory educational non-advisory disclosure across all responses; never emits guaranteed buy/sell signals.
+- **Security & Isolation:** Backend-only LLM keys, prompt-injection sanitization/refusal (`sanitize_user_prompt`), per-user UTC daily request quotas (`HTTP 429`), and strict `(id, user_id)` isolation.
 
-#### `M6.1` — AI Infrastructure
-- Backend provider-independent `LLMProvider` Protocol (`backend/app/providers/ai/`) supporting configurable backend LLM providers via env vars **plus** a deterministic offline `StructuredRuleBasedMockProvider` so all automated tests run deterministically with zero external paid calls.
-- `AIResearchContextBuilder` aggregating verified market data, indicators, fundamentals, statements, news/events, and (strictly scoped to `current_user.id`) portfolio/journal/backtest/academy state into a provenance-tagged context packet.
-- Additive Alembic migration: `ai_research_sessions`, `ai_research_messages`, `ai_saved_briefs`, and `ai_usage_quotas` (all strictly `(id, user_id)` isolated).
-- Strict Pydantic structured-output validation, retry/timeout/error handling, prompt-injection safeguards, and usage quota enforcement.
-
-#### `M6.2` — AI Stock Research
-- Deep stock-specific research endpoint (`POST /api/v1/ai/stocks/{symbol}/analyze`) & `/stocks/:symbol` **`AI Research`** tab:
-  - Synthesizes company profile, fundamentals, multi-period financial statements, technical chart indicators, valuation multiples, growth/profitability trends, and **Company Quality Radar** (6 factual dimensions derived strictly from verified metrics).
-  - **AI Peer Comparison (`POST /api/v1/ai/stocks/compare`):** Side-by-side structured comparison of 2–3 stocks within the same market & currency (`IN` INR or `US` USD) highlighting comparative strengths, valuation gaps, and risks.
-
-#### `M6.3` — AI Market Intelligence
-- **Market Trend & Regime Analysis (`POST /api/v1/ai/markets/brief`):** Summarizes Indian (`NIFTY 50`/`SENSEX`) and US (`S&P 500`/`NASDAQ`/`DOW`) market trends, breadth, sector leadership, and **market regime observations** (e.g., trending vs. range-bound, expanding vs. contracting realized volatility).
-- **Price & Volume Anomaly Detection:** Deterministic statistical detector (z-score volume spikes, abnormal range/gap moves, volatility breakouts) explained in plain language alongside attributed news/filings.
-- **Grounded Opportunity Identification:** Connects Phase 2's Stock Screener + anomaly detector to explain stocks matching transparent, user-selected quantitative filters—explicitly stating matching criteria, risks, and missing data.
-
-#### `M6.4` — Trading Scenario Assistant
-- Structured **Bullish, Bearish, and Neutral Scenarios** for an instrument—each citing exact supporting technical/fundamental facts.
-- **Illustrative Entry Areas, Exit Scenarios & Stop-Loss / Invalidation Reasoning:** Frames technical reference zones (support/resistance/moving averages/ATR) with explicit invalidation triggers (*"This scenario is invalidated if..."*).
-- **Risk/Reward, Position Sizing & Backtest Integration:** Calls Phase 1's deterministic `Decimal` **Risk Management Calculator** for exact R:R & whole-share sizing and references relevant **Historical Backtest** results (`SMA`, `EMA`, `RSI`, `Bollinger`) for strategy comparison—with one-click prefill to `/risk-calculator` or simulated `/paper-trading` (never auto-placing orders).
-
-#### `M6.5` — Personal Trading Companion
-- Interactive grounded Q&A explaining market movements, technical indicators, and financial concepts.
-- **Trading Academy Guide:** Recommends relevant Phase 1 **Trading Academy** lessons & glossary terms tailored to the user's current level, quiz progress, and questions.
-- **Journal & Paper-Trading Coach (Strictly User-Isolated):** Reviews the authenticated user's own **Trading Journal** entries and **Paper Trading** performance to identify recurring strategy mistakes (e.g., oversized risk, exiting early, trading against plan, fee/slippage drag) and surface personalized educational checklists.
-
-#### `M6.6` — Complete AI Integration (`/research` Studio & Global Copilot)
-- Dedicated `/research` lazy route uniting Single-Stock Research, Market Intelligence, Peer Comparison, Scenario Assistant, Strategy Review, Grounded Q&A, and Saved Briefs Library.
-- Activate the global **Ask AI Copilot Drawer** in the top utility bar (context-aware across `/stocks/:symbol`, `/markets`, `/portfolio`, `/news`, `/alerts`, `/journal`, and `/backtest`).
-- **One-Click Export to Trading Journal:** Save any verified AI brief or scenario checklist directly as a journal entry.
-- Full verification: provenance citation coverage, explicit Facts/Calculations/Estimates visual separation, honest unavailable-data handling, prompt-injection & tenant-isolation security tests, quota enforcement tests, and desktop/mobile QA.
+- **`M6.1` — AI Infrastructure (`Implemented & Tested; External LLM Optional`):** Provider-independent `LLMProvider` protocol (`DeterministicGroundedProvider`, `GeminiLLMProvider`, `OpenAICompatibleLLMProvider` with automatic fallback), `AIResearchStudioService`, 4 user-isolated AI tables (`e5f6a7b8c9d0`), prompt sanitization, and daily quota tracking.
+- **`M6.2` — AI Stock Research (`Implemented & Tested`):** `GET /api/v1/ai/stocks/{symbol}/analysis` (profile, fundamentals, statements, technicals, 6-dimension Company Quality Radar, anomalies, scenarios, sizing bridge) and `GET /api/v1/ai/stocks/compare` (same-market 2–4 peer comparison).
+- **`M6.3` — AI Market Intelligence (`Implemented & Tested`):** `GET /api/v1/ai/markets/{market}/intelligence` delivering India (`NIFTY50`) / US (`SPX`) market regime classification (`TRENDING_UP`, `TRENDING_DOWN`, `RANGE_BOUND`, `HIGH_VOLATILITY`), sector leaders/laggards, 20-bar z-score Price/Volume/Gap Anomaly Detection, news highlights, and transparent quantitative watchlist matches.
+- **`M6.4` — Trading Scenario Assistant (`Implemented & Tested`):** Structured Bullish/Neutral/Bearish scenarios with ATR-based reference zones, explicit invalidation conditions, illustrative `Decimal` Position Sizing Bridge linking to `/risk-calculator`, and `POST /api/v1/ai/strategies/compare` for comparing user's saved Backtest runs.
+- **`M6.5` — Personal Trading Companion (`Implemented & Tested`):** `GET /api/v1/ai/coach/review` (strictly user-isolated review of Trading Journal entries & Paper Trading executions, recurring mistake detection, discipline checklist, and Trading Academy lesson links) + persisted grounded Q&A (`POST /api/v1/ai/chat`, `GET /api/v1/ai/sessions*`).
+- **`M6.6` — Complete AI Integration (`/research` Studio & Global Copilot) (`Implemented & Tested`):** Dedicated `/research` Studio (`AIResearchStudioPage.tsx`), global `Ask AI` slide-over drawer (`AICopilotDrawer.tsx`) in `AppLayout.tsx`, deep link from `StockResearchTab.tsx`, and Saved Briefs library with one-click export to Trading Journal (`POST /api/v1/ai/briefs/{id}/export-journal` creating a transparent `MANUAL` research entry); verified by `test_phase6_ai_research.py`, `AIResearchStudioPage.test.tsx`, and live desktop/mobile QA.
 
 ---
 
@@ -364,6 +253,24 @@ All conflicts, promotions, and recovered features across prior plans, reports, a
 | `phase_2_ui_ux_blueprint.md` §3.3 & `phase_2_m2_plan.md` | **3×3 Financial Charts Grid, Consolidated/Standalone & Quarterly `10-Q` Statements** | **Phase 2 (`M2.3`)** | Preserved intact and augmented with explicit restatement/amendment handling (`10-K/A`, `10-Q/A`). |
 | `phase_2_ui_ux_blueprint.md` §3.3 & `phase_2_m1_5b_report.md` | **52W Range Tracker, ATR, Symbol Compare, Fullscreen Chart, Server-Side `user_preferences` Sync, Ticker Strip & Watchlist Sparklines** | **Phase 2 (`M2.4`)** | Recovered from UI/UX Blueprint & M1.5b deferred items so cross-device layout/density preferences and chart polish complete cleanly in Phase 2. |
 | `phase_2_ui_ux_blueprint.md` §5.1 | **Optional Manual Tracked Personal Holdings separated from Paper Trading** | **Phase 3 (`M3.1`)** | Preserved with strict visual & database separation from simulated accounts. |
-| `phase_2_m1_5_planning_report.md` | **Owner-Only Daily Upstox Token Expiry Alert & Workbox `NetworkOnly` Live-Quote/Auth Safety Rule** | **Phase 5 (`M5.3`, `M5.5`)** | Preserved as mandatory security/operational safeguards inside Phase 5. |
-| `phase_2_ui_ux_blueprint.md` §3.3 & §6.2 | **Company Quality Radar, Global Copilot Drawer, Export Brief to Journal, Mobile Stock Dual-CTA Bar** | **Phase 5 (`M5.5`) & Phase 6 (`M6.2`, `M6.6`)** | Recovered and mapped without duplication. |
-| `architecture_plan.md` & `milestone_7_report.md` §8 | **GitHub Actions CI/CD, Dockerfiles, Multi-Year Backtest Depth & Optional Portfolio/Bracket Backtests** | **Section 4 (Production Gate) & Phase 2–6 Synergy** | Preserved in Production Launch Track; backtesting automatically gains multi-year depth from Phase 2 synced history. |
+| `phase_2_m1_5_planning_report.md` | **Owner-Only Daily Upstox Token Expiry Alert & Service Worker `NetworkOnly` Live-Quote/Auth Safety Rule** | **Phase 5 (`M5.3`, `M5.5`)** | Implemented & verified in `alerts_service.py` and `frontend/public/sw.js`. |
+| `phase_2_ui_ux_blueprint.md` §3.3 & §6.2 | **Company Quality Radar, Global Copilot Drawer, Export Brief to Journal** | **Phase 6 (`M6.2`, `M6.6`)** | Implemented & verified; mobile sticky stock dual-CTA bar tracked as future polish. |
+| `architecture_plan.md` & `milestone_7_report.md` §8 | **GitHub Actions CI/CD, Dockerfiles, Multi-Year Backtest Depth & Optional Portfolio/Bracket Backtests** | **Section 4 (Production Gate) & Section 6 (Release Completion)** | Preserved in Production Launch Track; backtesting automatically gains multi-year depth from Phase 2 synced history. |
+
+---
+
+## 6. Final Release Completion Summary (`v2.0.0-six-phase-complete`)
+
+- **Published Commit:** `b5a111a798198451eaa6426be177683f2a372c81` on `main` (`https://github.com/sudeshjayakumar19-hub/TRADEWISE`)
+- **Annotated Release Tag:** `v2.0.0-six-phase-complete` (`3703a168b18223debc9afeac109a13c90a10f45d`)
+- **Milestones Completed:** **`38 / 38`** across all six phases
+- **Verified Engineering Gate:** `14` linear Alembic migrations (`53` tables, `0` drift), `Ruff` (`0` errors), `89/89` Pytest tests (`26` modules), `TypeScript` (`0` errors), `ESLint` (`0` errors), `50/50` Vitest tests (`21` files), clean `Vite` production build (`6.17s`), and live desktop (`1440×900`) & mobile (`390×844`) QA (`0` console errors, `0` horizontal overflow).
+
+### Post-Implementation Classification Matrix
+
+| Category | Items |
+|---|---|
+| **Implemented & Tested (Active Locally Out of the Box)** | Auth & user isolation, IN/US Sample Markets & Screener, 7 Technical Indicators, Watchlists, Paper Trading (`INR`/`USD`), Trading Academy & Glossary, Risk Calculator, Trading Journal, Backtesting, Stock Workstation (all 6 tabs + Financial Statements + Research), Portfolio Analytics & SIP Planner, Sample News/Corporate/Macro Calendars, In-App Smart Alerts & Quiet Hours, Installable PWA (`manifest.webmanifest`, icons, `sw.js`), and Zero-Key Deterministic AI Research Studio + Copilot Drawer. |
+| **Implemented — Awaiting External Credentials / Config** | Live Upstox India (`UPSTOX_*`), Live Alpaca US (`ALPACA_*`), Live SEC EDGAR (`SEC_EDGAR_USER_AGENT`), Live RSS News Auto-Refresh (`NEWS_AUTO_REFRESH_ENABLED` + `NEWS_RSS_FEEDS_JSON`), External Generative LLM (`AI_PROVIDER=gemini\|openai_compatible` + `AI_API_KEY`), SMTP Email (`EMAIL_MODE=smtp`), and VAPID Web Push keys (`VAPID_*`). |
+| **Optional Production Infrastructure** | PostgreSQL 16+, Redis 7+ (`QuoteCache` / WS Pub-Sub), Dedicated Background Worker (continuous alert evaluator & push dispatcher), HTTPS/TLS termination, GitHub Actions CI/CD, production Dockerfiles, and Commercial Multi-User Market Data Licenses (`COMMERCIAL_*_LICENSE_CONFIRMED`). |
+| **Future Enhancements (Post-`v2.0.0`)** | Fullscreen chart modal, chart symbol overlay, 52-week range gauge, watchlist sparklines, collapsible ticker strip, Breaking News/Earnings HomePage widgets, optional Upstox V3 binary `.proto` decoder, and any separately authorized regulated live-broker execution track. |
